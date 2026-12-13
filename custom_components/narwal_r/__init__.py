@@ -109,7 +109,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up Narwal from a config entry."""
     if entry.data.get(CONF_CONNECTION_TYPE) == CONNECTION_CLOUD:
         client = NarwalCloudClient(
-            async_get_clientsession(hass), entry.data["region"], entry.data["refresh_token"]
+            async_get_clientsession(hass), entry.data["region"], entry.data.get("refresh_token", ""),
+            access_token=entry.data.get("access_token", ""),
+            account_uuid=entry.data.get("account_uuid", ""),
         )
         entry.runtime_data = CloudSchedules(hass, client, entry)
         return True

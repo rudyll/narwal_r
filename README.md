@@ -107,7 +107,7 @@ sequence:
 
 ### 读取定时清扫（云端，可选）
 
-在 **设置 → 设备与服务 → 添加集成** 中选择本集成和 **云鲸账号 · 只读**，选择账号地区，使用云鲸账号的邮箱和密码登录，然后选择机器人。这个连接单独保存，可随时从 HA 移除，原有本地设备可以继续使用。HA 保存用于续期的会话令牌，密码只用于登录。
+在 **设置 → 设备与服务 → 添加集成** 中选择本集成和 **云鲸账号 · 只读**，选择账号地区，用云鲸账号和密码登录，然后选择机器人。国行可用中国大陆手机号登录。这个连接可随时从 HA 移除，原有本地设备可以继续使用。HA 只保存会话信息。服务端未发放续期令牌时，会话失效后需要重新登录。
 
 管理员可在 **开发者工具 → 动作** 中运行 **读取云鲸云端定时清扫**，选择云端连接。结果包含官方 App 的定时清扫任务名称（如有）、开关状态、定时表达式和地图 ID。这个动作只读取列表，首页的一键快捷任务、视频巡航和实时视频属于不同功能。
 
@@ -275,7 +275,7 @@ Create a script in **Settings → Automations & scenes → Scripts** and add **R
 
 ### Read scheduled cleans (optional cloud connection)
 
-Add the integration from **Settings → Devices & services**, choose **Cloud account · read only**, select the account region, sign in with your Narwal email and password, and select a robot. HA stores the token used to renew the session. You can remove the cloud entry while keeping your local robot.
+Add the integration from **Settings → Devices & services**, choose **Cloud account · read only**, select the account region, sign in with your Narwal account and password, and select a robot. Mainland China accounts can use a mainland mobile number. HA stores the session details. If Narwal does not issue a refresh token, sign in again when the session expires. You can remove the cloud entry while keeping your local robot.
 
 An administrator can run **Read Narwal Cloud cleaning schedules** in **Developer tools → Actions** and select that cloud entry. The result lists scheduled cleaning tasks, including their names when available, enabled status, timing expressions and map IDs. This action only reads the cleaning schedule. App shortcuts and video are separate features.
 

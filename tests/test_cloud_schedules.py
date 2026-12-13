@@ -7,11 +7,35 @@ from unittest.mock import AsyncMock
 
 if find_spec("homeassistant"):
     import_module("homeassistant")
-    from custom_components.narwal_r.cloud import CloudError, NarwalCloudClient
+    from custom_components.narwal_r.cloud import (
+        CloudAuthError,
+        CloudError,
+        NarwalCloudClient,
+        PHONE_LOGIN_PATH,
+    )
 
 
 @unittest.skipUnless(find_spec("homeassistant"), "requires Home Assistant Core")
 class CloudScheduleTests(unittest.IsolatedAsyncioTestCase):
+    async def test_mainland_phone_session_with_no_refresh_token(self):
+        client = NarwalCloudClient(AsyncMock(), "cn")
+        client._request = AsyncMock(return_value={"token": "access", "uuid": "account"})
+
+        await client.async_login("+8610000000000", "test-password")
+
+        request = client._request.await_args
+        self.assertEqual(request.args, ("POST", PHONE_LOGIN_PATH))
+        self.assertEqual(request.kwargs["body"]["mobile"], "10000000000")
+        self.assertEqual(request.kwargs["body"]["area_code"], "86")
+        self.assertEqual(client.session_tokens, {
+            "access_token": "access", "account_uuid": "account", "refresh_token": "",
+        })
+
+        client._request.side_effect = CloudAuthError
+        with self.assertRaises(CloudAuthError):
+            await client.async_devices()
+        self.assertEqual(client._request.await_count, 2)
+
     async def test_read_only_result_is_scoped_to_the_selected_robot(self):
         client = NarwalCloudClient(AsyncMock(), "cn")
         client._get = AsyncMock(return_value={

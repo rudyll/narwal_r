@@ -100,7 +100,7 @@ class NarwalConfigFlow(ConfigFlow, domain=DOMAIN):
                         errors["base"] = "cloud_device_not_found"
                     else:
                         return self.async_update_reload_and_abort(
-                            reauth, data_updates={"refresh_token": cloud.refresh_token}
+                            reauth, data_updates=cloud.session_tokens
                         )
                 elif devices:
                     self._cloud = cloud
@@ -112,7 +112,7 @@ class NarwalConfigFlow(ConfigFlow, domain=DOMAIN):
         fields = {}
         if not reauth:
             fields[vol.Required("region", default="cn")] = vol.In(CLOUD_HOSTS)
-        fields[vol.Required("email")] = TextSelector(TextSelectorConfig(type=TextSelectorType.EMAIL))
+        fields[vol.Required("email")] = TextSelector(TextSelectorConfig(type=TextSelectorType.TEXT))
         fields[vol.Required("password")] = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
         return self.async_show_form(step_id="cloud", data_schema=vol.Schema(fields), errors=errors)
 
@@ -134,7 +134,7 @@ class NarwalConfigFlow(ConfigFlow, domain=DOMAIN):
                     "region": self._cloud_region,
                     "device_id": device_id,
                     CONF_PRODUCT_KEY: product_key,
-                    "refresh_token": self._cloud.refresh_token,
+                    **self._cloud.session_tokens,
                 },
             )
         return self.async_show_form(

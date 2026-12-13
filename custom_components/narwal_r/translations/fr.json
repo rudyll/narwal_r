@@ -22,7 +22,7 @@
         "description": "Connectez-vous pour lire les nettoyages programmés de l’application. Seul le jeton de session est conservé.",
         "data": {
           "region": "Région du compte",
-          "email": "Adresse e-mail",
+          "email": "Adresse e-mail ou numéro mobile de Chine continentale",
           "password": "Mot de passe"
         }
       },

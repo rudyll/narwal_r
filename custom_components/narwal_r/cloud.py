@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from datetime import datetime
 import json
+import re
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -21,6 +22,7 @@ CLOUD_HOSTS = {
     "il": "il-app.narwaltech.com",
 }
 LOGIN_PATH = "/user-authentication-server/v2/login/loginByEmail"
+PHONE_LOGIN_PATH = "/user-authentication-server/v2/login/loginByPw"
 REFRESH_PATH = "/user-authentication-server/v1/token/refresh"
 DEVICES_PATH = "/user-device-platform-server/device-info/getDeviceInfoList"
 SCHEDULES_PATH = "/sweeper-schedule-app-server/v2/schedule/getScheduleTaskList"
@@ -37,17 +39,41 @@ class CloudAuthError(CloudError):
 class NarwalCloudClient:
     """Call only the chosen regional host with credentials held in memory."""
 
-    def __init__(self, session: ClientSession, region: str, refresh_token: str = "") -> None:
+    def __init__(
+        self, session: ClientSession, region: str, refresh_token: str = "",
+        *, access_token: str = "", account_uuid: str = "",
+    ) -> None:
         self._session = session
+        self._region = region
         self._host = CLOUD_HOSTS[region]
-        self._access_token = ""
-        self.refresh_token = refresh_token
+        self.access_token = access_token
+        self.account_uuid = account_uuid
+        self._refresh_token = refresh_token
+
+    @property
+    def session_tokens(self) -> dict[str, str]:
+        """Return only the values needed to resume the user-authorized session."""
+        return {
+            "access_token": self.access_token,
+            "account_uuid": self.account_uuid,
+            "refresh_token": self._refresh_token,
+        }
 
     async def _request(
         self, method: str, path: str, *, body: dict | None = None,
         params: dict | None = None, authenticated: bool = False,
     ) -> dict:
-        headers = {"Auth-Token": self._access_token} if authenticated else {}
+        headers = {}
+        if self._region == "cn":
+            headers.update(country_code="CN", language_code="zh_CN", isMainland="true")
+        if authenticated:
+            headers["Auth-Token"] = self.access_token
+            if self.account_uuid:
+                headers["UUID"] = self.account_uuid
+            if params and "device_id" in params:
+                headers["did"] = params["device_id"]
+            if params and "product_id" in params:
+                headers["Aiot-Application-Id"] = params["product_id"]
         try:
             async with self._session.request(
                 method, f"https://{self._host}{path}", json=body, params=params,
@@ -62,9 +88,9 @@ class NarwalCloudClient:
             raise CloudError from None
         if not isinstance(payload, dict):
             raise CloudError
-        if payload.get("err_code") in (130105, 100202400, 100202600):
+        if str(payload.get("err_code")) in ("130105", "100202400", "100202600"):
             raise CloudAuthError
-        if payload.get("code") != 0:
+        if str(payload.get("code")) != "0":
             raise CloudError
         result = payload.get("result", payload.get("data"))
         if not isinstance(result, dict):
@@ -77,26 +103,39 @@ class NarwalCloudClient:
         if not isinstance(token, str) or not token:
             raise CloudAuthError
         if isinstance(refresh, str) and refresh:
-            self.refresh_token = refresh
-        if not self.refresh_token:
-            raise CloudAuthError
-        self._access_token = token
+            self._refresh_token = refresh
+        if isinstance(uuid := result.get("uuid"), str) and uuid:
+            self.account_uuid = uuid
+        self.access_token = token
 
-    async def async_login(self, email: str, password: str) -> None:
+    async def async_login(self, account: str, password: str) -> None:
         """Exchange credentials for a session without keeping the password."""
-        self._set_tokens(await self._request(
-            "POST", LOGIN_PATH, body={"email": email, "password": password}
-        ))
+        if self._region == "cn" and (
+            phone := re.fullmatch(r"(?:\+86|0086)?(1[0-9]{10})", account)
+        ):
+            result = await self._request("POST", PHONE_LOGIN_PATH, body={
+                "area_code": "86",
+                "mobile": phone.group(1),
+                "password": password,
+                "last_login_system": 3,
+                "terminal_brand": "Home Assistant",
+                "terminal_device_name": "Home Assistant",
+                "app_language": "zh_CN",
+                "source": 1,
+            })
+        else:
+            result = await self._request("POST", LOGIN_PATH, body={"email": account, "password": password})
+        self._set_tokens(result)
 
     async def _refresh(self) -> None:
-        if not self.refresh_token:
+        if not self._refresh_token:
             raise CloudAuthError
         self._set_tokens(await self._request(
-            "POST", REFRESH_PATH, body={"refreshToken": self.refresh_token}
+            "POST", REFRESH_PATH, body={"refreshToken": self._refresh_token}
         ))
 
     async def _get(self, path: str, params: dict | None = None) -> dict:
-        if not self._access_token:
+        if not self.access_token:
             await self._refresh()
         try:
             return await self._request("GET", path, params=params, authenticated=True)
@@ -174,9 +213,9 @@ class CloudSchedules:
                 )
             finally:
                 if (
-                    self._client.refresh_token != data["refresh_token"]
+                    any(data.get(key) != val for key, val in self._client.session_tokens.items())
                     and self._hass.config_entries.async_get_entry(self._entry.entry_id) is self._entry
                 ):
                     self._hass.config_entries.async_update_entry(
-                        self._entry, data={**data, "refresh_token": self._client.refresh_token}
+                        self._entry, data={**data, **self._client.session_tokens}
                     )

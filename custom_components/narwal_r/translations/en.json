@@ -22,7 +22,7 @@
         "description": "Sign in to read the official app’s scheduled cleaning tasks. Only the session token is stored.",
         "data": {
           "region": "Account region",
-          "email": "Email",
+          "email": "Email or mainland China mobile number",
           "password": "Password"
         }
       },
