@@ -52,5 +52,60 @@
         }
       }
     }
+  },
+  "services": {
+    "clean_preset": {
+      "name": "Lancer un préréglage de nettoyage local",
+      "description": "Nettoie les pièces choisies sur le réseau local avec les réglages de cette tâche.",
+      "fields": {
+        "areas": {
+          "name": "Pièces",
+          "description": "Sélectionnez les zones Home Assistant associées aux pièces de la carte active."
+        },
+        "mode": {
+          "name": "Mode de nettoyage",
+          "description": "Choisissez l’aspiration, le lavage ou les deux."
+        },
+        "water_level": {
+          "name": "Niveau d’eau",
+          "description": "S’applique si la tâche inclut un lavage."
+        },
+        "passes": {
+          "name": "Passages",
+          "description": "Nombre de passages dans le mode choisi."
+        }
+      }
+    }
+  },
+  "selector": {
+    "preset_mode": {
+      "options": {
+        "sweep": "Aspirer",
+        "mop": "Laver",
+        "sweep_and_mop": "Aspirer et laver",
+        "sweep_then_mop": "Aspirer puis laver"
+      }
+    },
+    "preset_water_level": {
+      "options": {
+        "dry": "Faible",
+        "normal": "Normal",
+        "wet": "Élevé"
+      }
+    }
+  },
+  "exceptions": {
+    "preset_unmapped_areas": {
+      "message": "Associez d’abord ces zones à des pièces du robot : {areas}."
+    },
+    "preset_map_changed": {
+      "message": "Les pièces associées ne correspondent pas à la carte active. Associez-les à nouveau dans les réglages de l’aspirateur."
+    },
+    "preset_communication_error": {
+      "message": "Le robot n’a pas répondu sur le réseau local. Vérifiez la connexion et réessayez depuis la station."
+    },
+    "preset_start_rejected": {
+      "message": "Le robot a refusé la tâche (code {code}). Vérifiez qu’il est au repos sur la station et qu’une carte est sélectionnée."
+    }
   }
 }

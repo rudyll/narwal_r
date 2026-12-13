@@ -236,14 +236,16 @@ class MapData:
     origin_y: int = 0  # y pixel offset from field 2.6.1
     obstacles: list[ObstacleInfo] = field(default_factory=list)
     raw: dict[str, Any] = field(default_factory=dict)
+    map_id: int = 0
 
     @classmethod
     def from_response(cls, decoded: dict[str, Any]) -> MapData:
         """Parse map data from a get_map field5 response."""
         payload = decoded.get("2", {})
-        if not payload:
+        if not isinstance(payload, dict):
             return cls()
 
+        map_id = payload.get("1")
         rooms = []
         room_list = payload.get("12", [])
         if isinstance(room_list, dict):
@@ -330,6 +332,7 @@ class MapData:
             origin_y=origin_y,
             obstacles=obstacles,
             raw=payload,
+            map_id=map_id if type(map_id) is int and map_id > 0 else 0,
         )
 
 

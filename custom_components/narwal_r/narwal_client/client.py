@@ -22,6 +22,8 @@ from .const import (
     RECONNECT_BACKOFF_FACTOR,
     RECONNECT_INITIAL_DELAY,
     RECONNECT_MAX_DELAY,
+    ROOM_CLEAN_MODES,
+    ROOM_CLEAN_WATER_LEVELS,
     TOPIC_CMD_ACTIVE_ROBOT,
     TOPIC_CMD_APP_HEARTBEAT,
     TOPIC_CMD_CANCEL,
@@ -43,6 +45,7 @@ from .const import (
     TOPIC_CMD_SET_FAN_LEVEL,
     TOPIC_CMD_SET_MOP_HUMIDITY,
     TOPIC_CMD_START_CLEAN,
+    TOPIC_CMD_START_ROOM_TASK,
     TOPIC_CMD_TAKE_PICTURE,
     TOPIC_CMD_SET_LED,
     TOPIC_CMD_WASH_MOP,
@@ -919,109 +922,52 @@ class NarwalClient:
             timeout=10.0,
         )
 
-    def _build_room_clean_payload(self, room_ids: list[int]) -> bytes:
-        """Build CleanTask protobuf with per-room clean params in field 1.2.
-
-        Each room entry in field 1.2 requires full MapCleanParamInfo fields
-        (from APK proto analysis):
-          field 1: roomId (uint32)
-          field 2: cleanMode (int32) — 0=sweep, 1=mop, 2=sweep+mop
-          field 3: cleanTimes (int32) — number of passes
-          field 6: sweepMode (int32) — suction level (3=max)
-          field 7: mopMode (int32) — mop humidity (2=wet)
-
-        A bare roomId without clean params is silently ignored by the robot.
-
-        Args:
-            room_ids: List of room IDs from RoomInfo.room_id.
-
-        Returns:
-            Encoded protobuf bytes for clean/plan/start.
-        """
-        if not room_ids:
-            return self._DEFAULT_CLEAN_PAYLOAD
+    async def start_rooms(
+        self,
+        room_ids: list[int],
+        *,
+        map_id: int,
+        mode: str = "sweep_and_mop",
+        water_level: str = "wet",
+        passes: int = 1,
+    ) -> CommandResponse:
+        """Start an explicit task for rooms on the known active map."""
+        if map_id <= 0 or not room_ids or any(room_id <= 0 for room_id in room_ids):
+            raise ValueError("Room cleaning requires a valid map and at least one room")
 
         import blackboxprotobuf
 
-        # Build per-room entries with default clean settings
-        room_entries = []
-        for rid in room_ids:
-            room_entries.append({
-                "1": rid,       # roomId
-                "2": 2,         # cleanMode = sweep+mop
-                "3": 1,         # cleanTimes = 1 pass
-                "6": 3,         # sweepMode = max suction
-                "7": 2,         # mopMode = wet
-            })
-
-        room_typedef = {
-            "type": "message",
-            "seen_repeated": True,
-            "message_typedef": {
-                "1": {"type": "uint"},
-                "2": {"type": "int"},
-                "3": {"type": "int"},
-                "6": {"type": "int"},
-                "7": {"type": "int"},
-            }
+        # clean/plan/start runs the saved onboard plan and ignores room parameters.
+        task_type, room_mode, pass_fields = ROOM_CLEAN_MODES[mode]
+        params = {
+            "1": room_mode,
+            "2": 2,  # Standard suction in CleanParam.
+            "3": 1,  # Standard scrubbing strength.
+            "4": ROOM_CLEAN_WATER_LEVELS[water_level],
+            **dict.fromkeys(pass_fields, passes),
         }
-
-        # Single room: field 1.2 is a message; multiple: repeated message
-        field_2_value = room_entries[0] if len(room_entries) == 1 else room_entries
-
-        msg = {
-            "1": {
-                "2": field_2_value,
-                "5": {
-                    "1": {"1": 3, "2": 2, "3": 1},
-                    "5": {}
-                }
-            }
+        items = [
+            {"1": {"1": 1, "2": room_id}, "2": params, "3": order}
+            for order, room_id in enumerate(room_ids, start=1)
+        ]
+        task = {"1": map_id, "2": items, "3": {}, "5": task_type}
+        integer = {"type": "int"}
+        item_fields = {
+            "1": {"type": "message", "message_typedef": {"1": integer, "2": integer}},
+            "2": {"type": "message", "message_typedef": dict.fromkeys(params, integer)},
+            "3": integer,
         }
-        typedef = {
-            "1": {
-                "type": "message",
-                "message_typedef": {
-                    "2": room_typedef,
-                    "5": {
-                        "type": "message",
-                        "message_typedef": {
-                            "1": {
-                                "type": "message",
-                                "message_typedef": {
-                                    "1": {"type": "int"},
-                                    "2": {"type": "int"},
-                                    "3": {"type": "int"}
-                                }
-                            },
-                            "5": {"type": "message", "message_typedef": {}}
-                        }
-                    }
-                }
-            }
+        task_fields = {
+            "1": integer,
+            "2": {"type": "message", "message_typedef": item_fields, "seen_repeated": True},
+            "3": {"type": "message", "message_typedef": {}},
+            "5": integer,
         }
-        return blackboxprotobuf.encode_message(msg, typedef)
-
-    async def start_rooms(self, room_ids: list[int]) -> CommandResponse:
-        """Start room-specific cleaning.
-
-        Sends clean/plan/start with room IDs in the CleanTask payload.
-        Uses same topic as whole-house clean but with room selection data
-        in field 1.2 (empty for whole-house, populated for room-specific).
-
-        Args:
-            room_ids: List of room IDs from RoomInfo.room_id.
-
-        Returns:
-            CommandResponse with result code.
-        """
-        if not room_ids:
-            return await self.start()
-        payload = self._build_room_clean_payload(room_ids)
+        payload = blackboxprotobuf.encode_message(
+            {"1": task}, {"1": {"type": "message", "message_typedef": task_fields}}
+        )
         return await self.send_command(
-            TOPIC_CMD_START_CLEAN,
-            payload=payload,
-            timeout=10.0,
+            TOPIC_CMD_START_ROOM_TASK, payload=payload, timeout=10.0
         )
 
     async def start_easy_clean(self) -> CommandResponse:

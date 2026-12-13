@@ -94,5 +94,60 @@
         "name": "Child lock"
       }
     }
+  },
+  "services": {
+    "clean_preset": {
+      "name": "Run a local cleaning preset",
+      "description": "Clean selected rooms using this task’s settings over the local network.",
+      "fields": {
+        "areas": {
+          "name": "Rooms",
+          "description": "Select Home Assistant areas mapped to rooms on the active robot map."
+        },
+        "mode": {
+          "name": "Cleaning mode",
+          "description": "Choose whether to vacuum, mop, or do both."
+        },
+        "water_level": {
+          "name": "Water level",
+          "description": "Applies when the task includes mopping."
+        },
+        "passes": {
+          "name": "Passes",
+          "description": "Number of passes for the selected cleaning mode."
+        }
+      }
+    }
+  },
+  "selector": {
+    "preset_mode": {
+      "options": {
+        "sweep": "Vacuum",
+        "mop": "Mop",
+        "sweep_and_mop": "Vacuum and mop",
+        "sweep_then_mop": "Vacuum then mop"
+      }
+    },
+    "preset_water_level": {
+      "options": {
+        "dry": "Low",
+        "normal": "Normal",
+        "wet": "High"
+      }
+    }
+  },
+  "exceptions": {
+    "preset_unmapped_areas": {
+      "message": "Map these areas to robot rooms first: {areas}."
+    },
+    "preset_map_changed": {
+      "message": "The saved room mapping does not match the active map. Open the vacuum entity settings and map the rooms again."
+    },
+    "preset_communication_error": {
+      "message": "The robot did not answer over the local network. Check the connection and try again from the dock."
+    },
+    "preset_start_rejected": {
+      "message": "The robot refused the cleaning task (code {code}). Check that it is idle at the dock and the map is selected."
+    }
   }
 }

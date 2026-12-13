@@ -82,7 +82,7 @@ TOPIC_CMD_DUST_GATHERING = "supply/dust_gathering"
 
 # Cleaning (Pita protocol — correct for AX12)
 TOPIC_CMD_START_CLEAN = "clean/plan/start"  # whole-house clean (empty payload)
-TOPIC_CMD_START_CLEAN_LEGACY = "clean/start_clean"  # does NOT work from STANDBY
+TOPIC_CMD_START_ROOM_TASK = "clean/start_clean"
 TOPIC_CMD_EASY_CLEAN = "clean/easy_clean/start"
 TOPIC_CMD_SET_FAN_LEVEL = "clean/set_fan_level"
 TOPIC_CMD_SET_MOP_HUMIDITY = "clean/set_mop_humidity"
@@ -196,6 +196,17 @@ class MopHumidity(IntEnum):
     DRY = 0
     NORMAL = 1
     WET = 2
+
+
+# CleanTask uses separate enums from the live clean settings commands.
+# Each mode maps to (task type, room mode, pass-count field numbers).
+ROOM_CLEAN_MODES = {
+    "sweep": (1, 2, ("5",)),
+    "mop": (2, 3, ("6",)),
+    "sweep_then_mop": (3, 5, ("5", "6")),
+    "sweep_and_mop": (4, 4, ("7",)),
+}
+ROOM_CLEAN_WATER_LEVELS = {"dry": 1, "normal": 2, "wet": 3}
 
 
 # robot_base_status field numbers

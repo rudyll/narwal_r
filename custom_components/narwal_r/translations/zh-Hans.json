@@ -118,5 +118,60 @@
         "name": "童锁"
       }
     }
+  },
+  "services": {
+    "clean_preset": {
+      "name": "运行本地清扫预设",
+      "description": "通过局域网按本次任务的设置清扫指定房间。",
+      "fields": {
+        "areas": {
+          "name": "房间",
+          "description": "选择已映射到机器人当前地图房间的 Home Assistant 区域。"
+        },
+        "mode": {
+          "name": "扫拖模式",
+          "description": "选择仅扫地、仅拖地、扫拖同步或先扫后拖。"
+        },
+        "water_level": {
+          "name": "拖地水量",
+          "description": "任务包含拖地时生效。"
+        },
+        "passes": {
+          "name": "清洁次数",
+          "description": "按所选扫拖模式执行的次数。"
+        }
+      }
+    }
+  },
+  "selector": {
+    "preset_mode": {
+      "options": {
+        "sweep": "仅扫地",
+        "mop": "仅拖地",
+        "sweep_and_mop": "扫拖同步",
+        "sweep_then_mop": "先扫后拖"
+      }
+    },
+    "preset_water_level": {
+      "options": {
+        "dry": "低",
+        "normal": "标准",
+        "wet": "高"
+      }
+    }
+  },
+  "exceptions": {
+    "preset_unmapped_areas": {
+      "message": "请先将这些区域映射到机器人房间：{areas}。"
+    },
+    "preset_map_changed": {
+      "message": "已保存的房间映射和当前地图不匹配。请打开扫地机实体设置，重新映射房间。"
+    },
+    "preset_communication_error": {
+      "message": "机器人没有通过局域网响应。请检查连接，并在机器人停靠后重试。"
+    },
+    "preset_start_rejected": {
+      "message": "机器人拒绝了清洁任务（代码 {code}）。请确认机器人空闲、在基站上，并已选择地图。"
+    }
   }
 }

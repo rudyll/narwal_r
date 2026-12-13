@@ -1,0 +1,39 @@
+clean_preset:
+  target:
+    entity:
+      integration: narwal_r
+      domain: vacuum
+  fields:
+    areas:
+      required: true
+      selector:
+        area:
+          multiple: true
+          reorder: true
+    mode:
+      default: sweep_and_mop
+      selector:
+        select:
+          translation_key: preset_mode
+          options:
+            - sweep
+            - mop
+            - sweep_and_mop
+            - sweep_then_mop
+    water_level:
+      default: normal
+      selector:
+        select:
+          translation_key: preset_water_level
+          options:
+            - dry
+            - normal
+            - wet
+    passes:
+      default: 1
+      selector:
+        number:
+          min: 1
+          max: 3
+          step: 1
+          mode: box

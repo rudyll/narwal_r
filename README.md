@@ -82,6 +82,29 @@
 3. 集成会自动识别产品型号，通常无需手动选择
 4. 如自动识别失败，会显示手动型号选择页面作为备选
 
+### 一键清扫预设（本地）
+
+需要 Home Assistant 2026.3 或更新版本。在扫地机实体设置中，将当前地图的房间映射到 HA 区域。升级后，已有区域映射需要保存一次，因为房间现在带地图 ID，避免在不同楼层清扫同号房间。
+
+在 **设置 → 自动化与场景 → 脚本** 新建「清洗厨房」，添加 **运行本地清扫预设** 动作。选择这台云鲸扫地机、厨房区域、扫拖模式、拖地水量和清洁次数。保存后，将脚本加到仪表盘，也可以由自动化调用。
+
+```yaml
+alias: 清洗厨房
+mode: single
+sequence:
+  - action: narwal_r.clean_preset
+    target:
+      entity_id: vacuum.narwal_vacuum
+    data:
+      areas:
+        - kitchen
+      mode: mop
+      water_level: normal
+      passes: 2
+```
+
+将示例里的实体和区域换成你自己的。预设保存在 HA，通过局域网发送。仅扫地时水量不影响任务；先扫后拖的次数同时应用于扫地和拖地。第一次使用时，从基站开始，先确认机器人只清扫选中的房间，再启用定时自动化。
+
 ### 调试工具
 
 `tools/` 目录下提供三个脚本，用于诊断和调试，**不需要安装集成**，直接在电脑上运行即可。
@@ -237,6 +260,12 @@ All models that support local WebSocket (port 9002) are supported. The following
 2. Enter the robot's IP address (check your router's DHCP table, or use mDNS: `NARWAL_xxxxxx.local`)
 3. The integration auto-detects the product key — no model selection needed in most cases
 4. If auto-detection fails, a manual model picker is shown as fallback
+
+### One-tap cleaning presets (local)
+
+On Home Assistant 2026.3 or newer, map the robot's rooms to HA areas in the vacuum entity settings. After upgrading, save any existing mappings again so the selected rooms are tied to the correct floor.
+
+Create a script in **Settings → Automations & scenes → Scripts** and add **Run a local cleaning preset**. Select your Narwal vacuum, mapped areas, cleaning mode, water level and one to three passes. Add the saved script to your dashboard or call it from an automation. See the YAML example above. The settings apply to this job over the local network. Start the first test from the dock and confirm that the robot cleans only the selected rooms before scheduling it.
 
 ### Debug tools
 
