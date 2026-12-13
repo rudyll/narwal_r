@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import io
 import logging
+from pathlib import Path
 import zlib
 
 _LOGGER = logging.getLogger(__name__)
@@ -290,6 +291,40 @@ def _draw_robot(
         )
 
 
+def _draw_room_labels(
+    draw: ImageDraw.ImageDraw,
+    height: int,
+    room_names: dict[int, str],
+    room_sum_x: dict[int, int],
+    room_sum_y: dict[int, int],
+    room_count: dict[int, int],
+) -> None:
+    """Draw room names with the bundled Chinese font at their centroids."""
+    from PIL import ImageFont
+
+    font_path = Path(__file__).with_name("fonts") / "NotoSansSC-Regular.otf"
+    try:
+        font = ImageFont.truetype(str(font_path), 10)
+    except OSError:
+        _LOGGER.warning("Could not load the bundled map font: %s", font_path)
+        font = ImageFont.load_default()
+
+    for room_id, name in room_names.items():
+        if not name or room_id not in room_count:
+            continue
+        cx = room_sum_x[room_id] // room_count[room_id]
+        cy = height - 1 - room_sum_y[room_id] // room_count[room_id]
+        left, top, right, bottom = font.getbbox(name)
+        draw.text(
+            (cx - (left + right) // 2, cy - (top + bottom) // 2),
+            name,
+            fill=(255, 255, 255),
+            font=font,
+            stroke_width=1,
+            stroke_fill=(0, 0, 0),
+        )
+
+
 def render_map_png(
     decompressed: bytes,
     width: int,
@@ -329,7 +364,7 @@ def render_map_png(
         return b""
 
     try:
-        from PIL import Image, ImageDraw, ImageFont
+        from PIL import Image, ImageDraw
     except ImportError:
         _LOGGER.error("Pillow is required for map rendering")
         return b""
@@ -393,24 +428,7 @@ def render_map_png(
 
     # Draw room labels at flipped centroids
     if room_names:
-        try:
-            font = ImageFont.truetype("arial.ttf", 10)
-        except (IOError, OSError):
-            font = ImageFont.load_default()
-        for rid, name in room_names.items():
-            if not name or rid not in room_count:
-                continue
-            cx = room_sum_x[rid] // room_count[rid]
-            cy = height - 1 - (room_sum_y[rid] // room_count[rid])
-            bbox = font.getbbox(name)
-            tw = bbox[2] - bbox[0]
-            th = bbox[3] - bbox[1]
-            tx = cx - tw // 2
-            ty = cy - th // 2
-            # Dark outline for readability
-            for ox, oy in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
-                draw.text((tx + ox, ty + oy), name, fill=(0, 0, 0), font=font)
-            draw.text((tx, ty), name, fill=(255, 255, 255), font=font)
+        _draw_room_labels(draw, height, room_names, room_sum_x, room_sum_y, room_count)
 
     # Draw dock position (before robot so robot draws on top)
     # Flip dock Y to match the flipped image
@@ -510,23 +528,7 @@ def render_base_map(
     draw = ImageDraw.Draw(img)
 
     if room_names:
-        try:
-            font = ImageFont.truetype("arial.ttf", 10)
-        except (IOError, OSError):
-            font = ImageFont.load_default()
-        for rid, name in room_names.items():
-            if not name or rid not in room_count:
-                continue
-            cx = room_sum_x[rid] // room_count[rid]
-            cy = height - 1 - (room_sum_y[rid] // room_count[rid])
-            bbox = font.getbbox(name)
-            tw = bbox[2] - bbox[0]
-            th = bbox[3] - bbox[1]
-            tx = cx - tw // 2
-            ty = cy - th // 2
-            for ox, oy in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
-                draw.text((tx + ox, ty + oy), name, fill=(0, 0, 0), font=font)
-            draw.text((tx, ty), name, fill=(255, 255, 255), font=font)
+        _draw_room_labels(draw, height, room_names, room_sum_x, room_sum_y, room_count)
 
     # Draw obstacle/furniture annotations (static data from get_map field 2.32)
     if obstacles:
