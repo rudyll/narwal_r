@@ -4,9 +4,17 @@ from __future__ import annotations
 
 import struct
 from dataclasses import dataclass, field
-from typing import Any, ClassVar
+from typing import Any, ClassVar, TypedDict
 
 from .const import CommandResult, FanLevel, MopHumidity, WorkingStatus
+
+
+class RoomCleaning(TypedDict):
+    """Local cleaning parameters for one room."""
+
+    room_id: int
+    water_level: str
+    passes: dict[str, int]
 
 
 @dataclass

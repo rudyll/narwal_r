@@ -201,10 +201,10 @@ class MopHumidity(IntEnum):
 # CleanTask uses separate enums from the live clean settings commands.
 # Each mode maps to (task type, room mode, pass-count field numbers).
 ROOM_CLEAN_MODES = {
-    "sweep": (1, 2, ("5",)),
-    "mop": (2, 3, ("6",)),
-    "sweep_then_mop": (3, 5, ("5", "6")),
-    "sweep_and_mop": (4, 4, ("7",)),
+    "sweep": (1, 2, {"sweep": "5"}),
+    "mop": (2, 3, {"mop": "6"}),
+    "sweep_then_mop": (3, 5, {"sweep": "5", "mop": "6"}),
+    "sweep_and_mop": (4, 4, {"sweep_and_mop": "7"}),
 }
 ROOM_CLEAN_WATER_LEVELS = {"dry": 1, "normal": 2, "wet": 3}
 

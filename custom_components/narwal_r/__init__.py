@@ -21,13 +21,14 @@ from .cloud import (
     CONNECTION_CLOUD,
     CloudAuthError,
     CloudError,
-    CloudSchedules,
     NarwalCloudClient,
+    NarwalCloudConnection,
 )
 from .const import CONF_MODEL, CONF_PRODUCT_KEY, DOMAIN, PLATFORMS
 from .coordinator import NarwalCoordinator
 from .narwal_client import NarwalConnectionError
 from .narwal_client.const import ROOM_CLEAN_MODES, ROOM_CLEAN_WATER_LEVELS
+from .presets import async_get_preset_store
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -36,8 +37,8 @@ NarwalConfigEntry: TypeAlias = ConfigEntry[NarwalCoordinator]
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Register the distinct local and cloud actions."""
-    async def read_cloud_schedules(call: ServiceCall) -> dict:
-        entry = hass.config_entries.async_get_entry(call.data["config_entry_id"])
+    def get_cloud_entry(entry_id: str) -> ConfigEntry[NarwalCloudConnection]:
+        entry = hass.config_entries.async_get_entry(entry_id)
         if (
             entry is None
             or entry.domain != DOMAIN
@@ -47,6 +48,10 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             raise ServiceValidationError(
                 translation_domain=DOMAIN, translation_key="cloud_connection_required"
             )
+        return entry
+
+    async def read_cloud_schedules(call: ServiceCall) -> dict:
+        entry = get_cloud_entry(call.data["config_entry_id"])
         try:
             schedules = await entry.runtime_data.async_read(hass.config.time_zone)
         except CloudAuthError as err:
@@ -60,15 +65,46 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             ) from err
         return {"source": "cloud", "schedules": schedules}
 
+    async def import_cloud_presets(call: ServiceCall) -> dict:
+        entry = get_cloud_entry(call.data["config_entry_id"])
+        if entry.data["region"] != "cn":
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="cloud_presets_region"
+            )
+        try:
+            rows = await entry.runtime_data.async_quick_tasks()
+        except CloudAuthError as err:
+            entry.async_start_reauth(hass)
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="cloud_login_again"
+            ) from err
+        except CloudError as err:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="cloud_presets_unavailable"
+            ) from err
+        return await async_get_preset_store(hass).async_import(
+            rows, entry.data["device_id"], entry.data["product_key"],
+        )
+
     async_register_admin_service(
         hass, DOMAIN, "read_cloud_schedules", read_cloud_schedules,
         schema=vol.Schema({vol.Required("config_entry_id"): cv.string}),
         supports_response=SupportsResponse.ONLY,
     )
+    async_register_admin_service(
+        hass, DOMAIN, "import_cloud_presets", import_cloud_presets,
+        schema=vol.Schema({vol.Required("config_entry_id"): cv.string}),
+        supports_response=SupportsResponse.OPTIONAL,
+    )
     if not hasattr(vacuum, "Segment"):
         return True
 
     from homeassistant.helpers.service import async_register_platform_entity_service
+
+    async_register_platform_entity_service(
+        hass, DOMAIN, "run_imported_preset", entity_domain="vacuum",
+        func="async_run_imported_preset", schema={vol.Required("preset_id"): cv.string},
+    )
 
     async_register_platform_entity_service(
         hass,
@@ -113,7 +149,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             access_token=entry.data.get("access_token", ""),
             account_uuid=entry.data.get("account_uuid", ""),
         )
-        entry.runtime_data = CloudSchedules(hass, client, entry)
+        entry.runtime_data = NarwalCloudConnection(hass, client, entry)
         return True
 
     coordinator = NarwalCoordinator(hass, entry)

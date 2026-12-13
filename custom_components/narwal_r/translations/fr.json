@@ -112,6 +112,26 @@
           "description": "Sélectionnez une connexion cloud chargée."
         }
       }
+    },
+    "import_cloud_presets": {
+      "name": "Importer les tâches rapides de l’application",
+      "description": "Enregistre les tâches rapides compatibles comme préréglages locaux sans lancer de nettoyage.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Connexion au cloud Narwal",
+          "description": "Sélectionnez la connexion de Chine continentale pour ce robot."
+        }
+      }
+    },
+    "run_imported_preset": {
+      "name": "Exécuter un préréglage importé",
+      "description": "Lance le préréglage de nettoyage via le réseau local.",
+      "fields": {
+        "preset_id": {
+          "name": "ID du préréglage",
+          "description": "Utilisez l’identifiant renvoyé par l’action d’importation."
+        }
+      }
     }
   },
   "selector": {
@@ -152,6 +172,18 @@
     },
     "cloud_schedules_unavailable": {
       "message": "Le cloud Narwal n’a pas renvoyé de liste de nettoyages programmés lisible."
+    },
+    "cloud_presets_region": {
+      "message": "L’importation est actuellement disponible pour les comptes Narwal de Chine continentale."
+    },
+    "cloud_presets_unavailable": {
+      "message": "Le cloud Narwal n’a pas renvoyé de liste de tâches rapides lisible."
+    },
+    "imported_preset_wrong_device": {
+      "message": "Ce préréglage est introuvable ou appartient à un autre robot."
+    },
+    "imported_preset_map_changed": {
+      "message": "La carte active ne correspond pas au préréglage. Sélectionnez la bonne carte ou réimportez la tâche."
     }
   }
 }

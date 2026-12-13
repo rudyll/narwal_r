@@ -6,6 +6,25 @@ read_cloud_schedules:
         config_entry:
           integration: narwal_r
 
+import_cloud_presets:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: narwal_r
+
+run_imported_preset:
+  target:
+    entity:
+      integration: narwal_r
+      domain: vacuum
+  fields:
+    preset_id:
+      required: true
+      selector:
+        text:
+
 clean_preset:
   target:
     entity:

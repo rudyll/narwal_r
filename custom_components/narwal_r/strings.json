@@ -169,6 +169,26 @@
           "description": "Select a loaded cloud entry."
         }
       }
+    },
+    "import_cloud_presets": {
+      "name": "Import App quick tasks",
+      "description": "Save supported Narwal App quick tasks as local presets. Importing does not start cleaning.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Narwal Cloud connection",
+          "description": "Select the mainland China cloud entry for this robot."
+        }
+      }
+    },
+    "run_imported_preset": {
+      "name": "Run an imported preset",
+      "description": "Start the saved room preset over the local network.",
+      "fields": {
+        "preset_id": {
+          "name": "Preset ID",
+          "description": "Use the preset ID returned by the import action."
+        }
+      }
     }
   },
   "selector": {
@@ -209,6 +229,18 @@
     },
     "cloud_schedules_unavailable": {
       "message": "Narwal Cloud did not return a readable list of cleaning schedules."
+    },
+    "cloud_presets_region": {
+      "message": "App quick task import currently supports mainland China accounts."
+    },
+    "cloud_presets_unavailable": {
+      "message": "Narwal Cloud did not return a readable list of App quick tasks."
+    },
+    "imported_preset_wrong_device": {
+      "message": "This imported preset is missing or belongs to a different robot."
+    },
+    "imported_preset_map_changed": {
+      "message": "The active map no longer matches the imported preset. Select the correct map or reimport the App task."
     }
   }
 }

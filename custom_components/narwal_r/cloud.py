@@ -26,6 +26,7 @@ PHONE_LOGIN_PATH = "/user-authentication-server/v2/login/loginByPw"
 REFRESH_PATH = "/user-authentication-server/v1/token/refresh"
 DEVICES_PATH = "/user-device-platform-server/device-info/getDeviceInfoList"
 SCHEDULES_PATH = "/sweeper-schedule-app-server/v2/schedule/getScheduleTaskList"
+QUICK_TASKS_PATH = "/sweeper-map-scheme-app-server/v2/map/getTaskList"
 
 
 class CloudError(Exception):
@@ -62,7 +63,7 @@ class NarwalCloudClient:
     async def _request(
         self, method: str, path: str, *, body: dict | None = None,
         params: dict | None = None, authenticated: bool = False,
-    ) -> dict:
+    ) -> Any:
         headers = {}
         if self._region == "cn":
             headers.update(country_code="CN", language_code="zh_CN", isMainland="true")
@@ -92,12 +93,11 @@ class NarwalCloudClient:
             raise CloudAuthError
         if str(payload.get("code")) != "0":
             raise CloudError
-        result = payload.get("result", payload.get("data"))
-        if not isinstance(result, dict):
-            raise CloudError
-        return result
+        return payload.get("result", payload.get("data"))
 
-    def _set_tokens(self, result: dict) -> None:
+    def _set_tokens(self, result: Any) -> None:
+        if not isinstance(result, dict):
+            raise CloudAuthError
         token = result.get("token")
         refresh = result.get("refresh_token") or result.get("refreshToken")
         if not isinstance(token, str) or not token:
@@ -134,7 +134,7 @@ class NarwalCloudClient:
             "POST", REFRESH_PATH, body={"refreshToken": self._refresh_token}
         ))
 
-    async def _get(self, path: str, params: dict | None = None) -> dict:
+    async def _get(self, path: str, params: dict | None = None) -> Any:
         if not self.access_token:
             await self._refresh()
         try:
@@ -146,7 +146,7 @@ class NarwalCloudClient:
     async def async_devices(self) -> dict[str, tuple[str, str]]:
         """Get device names and product keys from the signed-in account."""
         result = await self._get(DEVICES_PATH)
-        devices = result.get("deviceInfoList")
+        devices = result.get("deviceInfoList") if isinstance(result, dict) else None
         if not isinstance(devices, list):
             raise CloudError
         return {
@@ -168,7 +168,7 @@ class NarwalCloudClient:
         result = await self._get(SCHEDULES_PATH, {
             "device_id": device_id, "product_id": product_id, "timezone": offset_name,
         })
-        schedules = result.get("scheduled_cleaning_tasks")
+        schedules = result.get("scheduled_cleaning_tasks") if isinstance(result, dict) else None
         if not isinstance(schedules, dict):
             raise CloudError
 
@@ -194,9 +194,18 @@ class NarwalCloudClient:
             })
         return items
 
+    async def async_quick_tasks(self, device_id: str, product_id: str) -> list:
+        """Read App shortcuts for the selected robot using the verified CN route."""
+        result = await self._get(QUICK_TASKS_PATH, {
+            "device_id": device_id, "product_id": product_id,
+        })
+        if not isinstance(result, list):
+            raise CloudError
+        return result
 
-class CloudSchedules:
-    """Track the selected robot and save any rotated refresh token."""
+
+class NarwalCloudConnection:
+    """Track the selected robot and save any rotated session tokens."""
 
     def __init__(self, hass: HomeAssistant, client: NarwalCloudClient, entry: ConfigEntry) -> None:
         self._hass = hass
@@ -205,12 +214,16 @@ class CloudSchedules:
         self._lock = asyncio.Lock()
 
     async def async_read(self, timezone: str) -> list[dict[str, Any]]:
+        return await self._async_read(self._client.async_schedules, timezone)
+
+    async def async_quick_tasks(self) -> list:
+        return await self._async_read(self._client.async_quick_tasks)
+
+    async def _async_read(self, read, *args) -> list:
         async with self._lock:
             data = self._entry.data
             try:
-                return await self._client.async_schedules(
-                    data["device_id"], data["product_key"], timezone
-                )
+                return await read(data["device_id"], data["product_key"], *args)
             finally:
                 if (
                     any(data.get(key) != val for key, val in self._client.session_tokens.items())

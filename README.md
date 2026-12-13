@@ -111,6 +111,12 @@ sequence:
 
 管理员可在 **开发者工具 → 动作** 中运行 **读取云鲸云端定时清扫**，选择云端连接。结果包含官方 App 的定时清扫任务名称（如有）、开关状态、定时表达式和地图 ID。这个动作只读取列表，首页的一键快捷任务、视频巡航和实时视频属于不同功能。
 
+### 导入 App 快捷任务（国行）
+
+在 **开发者工具 → 动作** 运行 **导入云鲸 App 快捷任务**，选择同一台机器人的国行云端连接。HA 会保存支持的任务，并返回每条预设的 ID、清扫顺序、扫拖模式和各房间的水量、次数。导入不会启动清扫。重新导入会更新同一条预设，沿用原 ID。
+
+使用 Home Assistant 2026.3 或更新版本时，可在 **设置 → 自动化与场景 → 脚本** 添加 **运行已导入的预设**，选择这台机器人的本地扫地机实体并填入预设 ID。导入后的预设保存在 HA，执行走局域网，用的是地图内的房间 ID。设备或地图不匹配时会停止执行。自定义划区、智能模式、混合扫拖模式或当前本地动作无法保留的设置会随导入结果列为跳过。App 后续修改需要重新导入。
+
 ### 调试工具
 
 `tools/` 目录下提供三个脚本，用于诊断和调试，**不需要安装集成**，直接在电脑上运行即可。
@@ -278,6 +284,12 @@ Create a script in **Settings → Automations & scenes → Scripts** and add **R
 Add the integration from **Settings → Devices & services**, choose **Cloud account · read only**, select the account region, sign in with your Narwal account and password, and select a robot. Mainland China accounts can use a mainland mobile number. HA stores the session details. If Narwal does not issue a refresh token, sign in again when the session expires. You can remove the cloud entry while keeping your local robot.
 
 An administrator can run **Read Narwal Cloud cleaning schedules** in **Developer tools → Actions** and select that cloud entry. The result lists scheduled cleaning tasks, including their names when available, enabled status, timing expressions and map IDs. This action only reads the cleaning schedule. App shortcuts and video are separate features.
+
+### Import App quick tasks (mainland China)
+
+Run **Import App quick tasks** in **Developer tools → Actions** and select the robot's mainland China cloud connection. HA saves supported tasks and returns their preset IDs, room order, cleaning mode, and each room's water level and passes. Importing does not start cleaning. Reimporting updates the snapshot and preserves its ID.
+
+In Home Assistant 2026.3 or later, add **Run an imported preset** to a script under **Settings → Automations & scenes → Scripts**. Select the same robot's local vacuum entity and enter the preset ID. The saved preset runs over the local network and targets the room IDs from its original map. A device or map mismatch blocks execution. The import lists any skipped tasks, such as drawn zones, smart modes, mixed cleaning modes, and settings that the local action cannot preserve. Reimport to apply changes from the App.
 
 ### Debug tools
 

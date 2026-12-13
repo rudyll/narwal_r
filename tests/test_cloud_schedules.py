@@ -13,6 +13,7 @@ if find_spec("homeassistant"):
         NarwalCloudClient,
         PHONE_LOGIN_PATH,
     )
+    from custom_components.narwal_r.presets import parse_quick_task
 
 
 @unittest.skipUnless(find_spec("homeassistant"), "requires Home Assistant Core")
@@ -66,3 +67,32 @@ class CloudScheduleTests(unittest.IsolatedAsyncioTestCase):
             await client.async_schedules("robot", "product", "Asia/Shanghai")
         client._get.return_value = {"scheduled_cleaning_tasks": {}}
         self.assertEqual(await client.async_schedules("robot", "product", "Asia/Shanghai"), [])
+
+    def test_quick_task_preserves_room_order_water_and_independent_pass_counts(self):
+        def room(room_id, order, water, sweep, mop):
+            return {
+                "order": order,
+                "zone": {"zoneId": room_id, "zoneType": "ZONE_TYPE_ROOM"},
+                "param": {"mode": "CLEAN_MODE_SWEEP_THEN_MOP", "mopHumidity": water,
+                          "sweepTime": sweep, "mopTime": mop},
+            }
+
+        task = {
+            "task_name": "房间清洁", "device_id": "robot", "product_id": "product",
+            "map_id": 17, "map_generate_time": 1750000000000,
+            "sweeper_scheme_task": {"cleanTask": {"mapId": 17, "items": [
+                room(5, 2, "MOP_HUMIDITY_WET", 1, 3),
+                room(9, 1, "MOP_HUMIDITY_NORMAL", 2, 1),
+            ]}},
+        }
+        preset = parse_quick_task(task, "robot", "product")
+        self.assertEqual(preset["map_created_at"], 1750000000)
+        self.assertEqual(preset["rooms"], [
+            {"room_id": 9, "water_level": "normal", "passes": {"sweep": 2, "mop": 1}},
+            {"room_id": 5, "water_level": "wet", "passes": {"sweep": 1, "mop": 3}},
+        ])
+        with self.assertRaises(ValueError):
+            parse_quick_task(task, "other-robot", "product")
+        task["sweeper_scheme_task"]["cleanTask"]["items"][0]["zone"]["zoneType"] = "ZONE_TYPE_REGION"
+        with self.assertRaises(ValueError):
+            parse_quick_task(task, "robot", "product")

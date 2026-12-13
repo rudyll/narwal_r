@@ -22,7 +22,7 @@ from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import NarwalConfigEntry
-from .const import DOMAIN, FAN_SPEED_LIST, FAN_SPEED_MAP
+from .const import CONF_PRODUCT_KEY, DOMAIN, FAN_SPEED_LIST, FAN_SPEED_MAP
 from .coordinator import NarwalCoordinator
 from .entity import NarwalEntity
 from .narwal_client import (
@@ -31,6 +31,7 @@ from .narwal_client import (
     WorkingStatus,
 )
 from .narwal_client.models import MapData
+from .presets import async_get_preset_store, normalize_map_time
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -232,6 +233,44 @@ class NarwalVacuum(NarwalEntity, StateVacuumEntity):
         await self.async_clean_segments(
             segment_ids, mode=mode, water_level=water_level, passes=passes
         )
+
+    async def async_run_imported_preset(self, preset_id: str) -> None:
+        """Execute a saved snapshot locally after verifying the robot and map."""
+        preset = await async_get_preset_store(self.hass).async_get(preset_id)
+        client = self.coordinator.client
+        if (
+            preset is None or preset["device_id"] != client.device_id
+            or preset["product_key"] != self.coordinator.config_entry.data.get(CONF_PRODUCT_KEY)
+        ):
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="imported_preset_wrong_device"
+            )
+        async with self._room_start_lock:
+            try:
+                await self._ensure_awake()
+                map_data = await client.get_map()
+                if (
+                    map_data.map_id != preset["map_id"]
+                    or normalize_map_time(map_data.created_at) != preset["map_created_at"]
+                    or not {room["room_id"] for room in preset["rooms"]}.issubset(
+                        room.room_id for room in map_data.rooms
+                    )
+                ):
+                    raise ServiceValidationError(
+                        translation_domain=DOMAIN, translation_key="imported_preset_map_changed"
+                    )
+                response = await client.start_room_settings(
+                    preset["rooms"], map_id=preset["map_id"], mode=preset["mode"],
+                )
+            except (NarwalCommandError, NarwalConnectionError) as err:
+                raise HomeAssistantError(
+                    translation_domain=DOMAIN, translation_key="preset_communication_error"
+                ) from err
+            if not response.success:
+                raise HomeAssistantError(
+                    translation_domain=DOMAIN, translation_key="preset_start_rejected",
+                    translation_placeholders={"code": str(response.result_code)},
+                )
 
     async def async_clean_segments(
         self,

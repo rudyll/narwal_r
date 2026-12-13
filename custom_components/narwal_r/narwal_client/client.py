@@ -61,7 +61,7 @@ from .const import (
     FanLevel,
     MopHumidity,
 )
-from .models import CommandResponse, DeviceInfo, MapData, MapDisplayData, NarwalState
+from .models import CommandResponse, DeviceInfo, MapData, MapDisplayData, NarwalState, RoomCleaning
 from .protocol import (
     PROTOBUF_FIELD5_TAG,
     NarwalMessage,
@@ -932,30 +932,44 @@ class NarwalClient:
         passes: int = 1,
     ) -> CommandResponse:
         """Start an explicit task for rooms on the known active map."""
-        if map_id <= 0 or not room_ids or any(room_id <= 0 for room_id in room_ids):
+        rooms: list[RoomCleaning] = [
+            {"room_id": room_id, "water_level": water_level,
+             "passes": dict.fromkeys(ROOM_CLEAN_MODES[mode][2], passes)}
+            for room_id in room_ids
+        ]
+        return await self.start_room_settings(rooms, map_id=map_id, mode=mode)
+
+    async def start_room_settings(
+        self, rooms: list[RoomCleaning], *, map_id: int, mode: str,
+    ) -> CommandResponse:
+        """Send one local task with separate settings for each room."""
+        if map_id <= 0 or not rooms or any(room["room_id"] <= 0 for room in rooms):
             raise ValueError("Room cleaning requires a valid map and at least one room")
 
         import blackboxprotobuf
 
         # clean/plan/start runs the saved onboard plan and ignores room parameters.
         task_type, room_mode, pass_fields = ROOM_CLEAN_MODES[mode]
-        params = {
-            "1": room_mode,
-            "2": 2,  # Standard suction in CleanParam.
-            "3": 1,  # Standard scrubbing strength.
-            "4": ROOM_CLEAN_WATER_LEVELS[water_level],
-            **dict.fromkeys(pass_fields, passes),
-            "8": 1,  # Standard coverage route.
-        }
         items = [
-            {"1": {"1": 1, "2": room_id}, "2": params, "3": order}
-            for order, room_id in enumerate(room_ids, start=1)
+            {
+                "1": {"1": 1, "2": room["room_id"]},
+                "2": {
+                    "1": room_mode,
+                    "2": 2,  # Standard suction in CleanParam.
+                    "3": 1,  # Standard scrubbing strength.
+                    "4": ROOM_CLEAN_WATER_LEVELS[room["water_level"]],
+                    **{tag: room["passes"][phase] for phase, tag in pass_fields.items()},
+                    "8": 1,  # Standard coverage route.
+                },
+                "3": order,
+            }
+            for order, room in enumerate(rooms, start=1)
         ]
         task = {"1": map_id, "2": items, "3": {}, "5": task_type}
         integer = {"type": "int"}
         item_fields = {
             "1": {"type": "message", "message_typedef": {"1": integer, "2": integer}},
-            "2": {"type": "message", "message_typedef": dict.fromkeys(params, integer)},
+            "2": {"type": "message", "message_typedef": dict.fromkeys(items[0]["2"], integer)},
             "3": integer,
         }
         task_fields = {

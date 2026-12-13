@@ -59,6 +59,21 @@ class RoomPresetTests(unittest.IsolatedAsyncioTestCase):
                 await client.start_rooms(rooms, map_id=map_id)
         client.send_command.assert_not_awaited()
 
+    async def test_distinct_room_settings_encode_in_one_local_task(self):
+        client = NarwalClient("127.0.0.1")
+        client.send_command = AsyncMock()
+        await client.start_room_settings([
+            {"room_id": 9, "water_level": "normal", "passes": {"sweep": 2, "mop": 1}},
+            {"room_id": 3, "water_level": "wet", "passes": {"sweep": 1, "mop": 3}},
+        ], map_id=12, mode="sweep_then_mop")
+        client.send_command.assert_awaited_once()
+        payload, _ = blackboxprotobuf.decode_message(client.send_command.await_args.kwargs["payload"])
+        self.assertEqual(
+            [(item["1"]["2"], item["2"]["4"], item["2"]["5"], item["2"]["6"])
+             for item in payload["1"]["2"]],
+            [(9, 2, 2, 1), (3, 3, 1, 3)],
+        )
+
     def test_map_id_comes_from_get_map(self):
         self.assertEqual(MapData.from_response({"2": {"1": 12}}).map_id, 12)
         self.assertEqual(MapData.from_response({"2": {"1": "12"}}).map_id, 0)

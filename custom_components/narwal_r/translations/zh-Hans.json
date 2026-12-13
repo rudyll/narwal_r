@@ -178,6 +178,26 @@
           "description": "请选择已加载的云端连接。"
         }
       }
+    },
+    "import_cloud_presets": {
+      "name": "导入云鲸 App 快捷任务",
+      "description": "将支持的 App 快捷任务保存为 HA 本地预设。导入时不会开始清扫。",
+      "fields": {
+        "config_entry_id": {
+          "name": "云鲸云端连接",
+          "description": "选择这台机器人的国行云端连接。"
+        }
+      }
+    },
+    "run_imported_preset": {
+      "name": "运行已导入的预设",
+      "description": "通过局域网执行已导入的房间清扫预设。",
+      "fields": {
+        "preset_id": {
+          "name": "预设 ID",
+          "description": "填写导入动作返回的预设 ID。"
+        }
+      }
     }
   },
   "selector": {
@@ -218,6 +238,18 @@
     },
     "cloud_schedules_unavailable": {
       "message": "云鲸云端未返回可读取的定时清扫列表。"
+    },
+    "cloud_presets_region": {
+      "message": "目前只支持从中国大陆云鲸账号导入 App 快捷任务。"
+    },
+    "cloud_presets_unavailable": {
+      "message": "云鲸云端未返回可读取的 App 快捷任务列表。"
+    },
+    "imported_preset_wrong_device": {
+      "message": "找不到此预设，或它属于另一台机器人。"
+    },
+    "imported_preset_map_changed": {
+      "message": "当前地图与导入的预设不符。请切换到正确的地图，或重新导入 App 任务。"
     }
   }
 }
