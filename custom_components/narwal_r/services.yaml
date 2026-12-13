@@ -1,3 +1,11 @@
+read_cloud_schedules:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: narwal_r
+
 clean_preset:
   target:
     entity:

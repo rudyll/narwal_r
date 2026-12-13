@@ -8,12 +8,22 @@ from typing import TypeAlias
 import voluptuous as vol
 
 from homeassistant.components import vacuum
-from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ConfigEntryNotReady
+from homeassistant.config_entries import ConfigEntry, ConfigEntryState
+from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse
+from homeassistant.exceptions import ConfigEntryNotReady, HomeAssistantError, ServiceValidationError
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.service import async_register_admin_service
 from homeassistant.helpers.typing import ConfigType
 
+from .cloud import (
+    CONF_CONNECTION_TYPE,
+    CONNECTION_CLOUD,
+    CloudAuthError,
+    CloudError,
+    CloudSchedules,
+    NarwalCloudClient,
+)
 from .const import CONF_MODEL, CONF_PRODUCT_KEY, DOMAIN, PLATFORMS
 from .coordinator import NarwalCoordinator
 from .narwal_client import NarwalConnectionError
@@ -25,7 +35,36 @@ NarwalConfigEntry: TypeAlias = ConfigEntry[NarwalCoordinator]
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Register the local preset action on versions with vacuum area mapping."""
+    """Register the distinct local and cloud actions."""
+    async def read_cloud_schedules(call: ServiceCall) -> dict:
+        entry = hass.config_entries.async_get_entry(call.data["config_entry_id"])
+        if (
+            entry is None
+            or entry.domain != DOMAIN
+            or entry.data.get(CONF_CONNECTION_TYPE) != CONNECTION_CLOUD
+            or entry.state is not ConfigEntryState.LOADED
+        ):
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="cloud_connection_required"
+            )
+        try:
+            schedules = await entry.runtime_data.async_read(hass.config.time_zone)
+        except CloudAuthError as err:
+            entry.async_start_reauth(hass)
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="cloud_login_again"
+            ) from err
+        except CloudError as err:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="cloud_schedules_unavailable"
+            ) from err
+        return {"source": "cloud", "schedules": schedules}
+
+    async_register_admin_service(
+        hass, DOMAIN, "read_cloud_schedules", read_cloud_schedules,
+        schema=vol.Schema({vol.Required("config_entry_id"): cv.string}),
+        supports_response=SupportsResponse.ONLY,
+    )
     if not hasattr(vacuum, "Segment"):
         return True
 
@@ -66,8 +105,15 @@ async def async_migrate_entry(hass: HomeAssistant, config_entry: ConfigEntry) ->
     return True
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: NarwalConfigEntry) -> bool:
+async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up Narwal from a config entry."""
+    if entry.data.get(CONF_CONNECTION_TYPE) == CONNECTION_CLOUD:
+        client = NarwalCloudClient(
+            async_get_clientsession(hass), entry.data["region"], entry.data["refresh_token"]
+        )
+        entry.runtime_data = CloudSchedules(hass, client, entry)
+        return True
+
     coordinator = NarwalCoordinator(hass, entry)
     try:
         await coordinator.async_setup()
@@ -83,8 +129,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: NarwalConfigEntry) -> bo
     return True
 
 
-async def async_unload_entry(hass: HomeAssistant, entry: NarwalConfigEntry) -> bool:
+async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Unload a config entry."""
+    if entry.data.get(CONF_CONNECTION_TYPE) == CONNECTION_CLOUD:
+        return True
+
     unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
 
     if unload_ok:

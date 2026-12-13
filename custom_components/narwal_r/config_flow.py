@@ -8,7 +8,17 @@ from typing import Any
 import voluptuous as vol
 
 from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.selector import TextSelector, TextSelectorConfig, TextSelectorType
 
+from .cloud import (
+    CLOUD_HOSTS,
+    CONF_CONNECTION_TYPE,
+    CONNECTION_CLOUD,
+    CloudAuthError,
+    CloudError,
+    NarwalCloudClient,
+)
 from .narwal_client import NarwalClient, NarwalCommandError, NarwalConnectionError
 from .const import CONF_MODEL, CONF_PRODUCT_KEY, DEFAULT_PORT, DOMAIN, NARWAL_MODELS
 
@@ -56,12 +66,95 @@ class NarwalConfigFlow(ConfigFlow, domain=DOMAIN):
         self._product_key: str = ""
         self._device_id: str = ""
         self._firmware: str = ""
+        self._cloud: NarwalCloudClient | None = None
+        self._cloud_region = ""
+        self._cloud_devices: dict[str, tuple[str, str]] = {}
+
+    async def async_step_user(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Choose a local robot or an optional cloud reader."""
+        if user_input is not None and "host" in user_input:
+            return await self.async_step_local(user_input)
+        return self.async_show_menu(step_id="user", menu_options=["local", "cloud"])
+
+    async def async_step_cloud(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Sign in explicitly and find the devices bound to this account."""
+        reauth = self._get_reauth_entry() if self.source == "reauth" else None
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            region = reauth.data["region"] if reauth else user_input["region"]
+            cloud = NarwalCloudClient(async_get_clientsession(self.hass), region)
+            try:
+                await cloud.async_login(user_input["email"].strip(), user_input["password"])
+                devices = await cloud.async_devices()
+            except CloudAuthError:
+                errors["base"] = "invalid_cloud_auth"
+            except CloudError:
+                errors["base"] = "cannot_connect_cloud"
+            else:
+                if reauth:
+                    if reauth.data["device_id"] not in devices:
+                        errors["base"] = "cloud_device_not_found"
+                    else:
+                        return self.async_update_reload_and_abort(
+                            reauth, data_updates={"refresh_token": cloud.refresh_token}
+                        )
+                elif devices:
+                    self._cloud = cloud
+                    self._cloud_region = region
+                    self._cloud_devices = devices
+                    return await self.async_step_cloud_device()
+                else:
+                    errors["base"] = "cloud_device_not_found"
+        fields = {}
+        if not reauth:
+            fields[vol.Required("region", default="cn")] = vol.In(CLOUD_HOSTS)
+        fields[vol.Required("email")] = TextSelector(TextSelectorConfig(type=TextSelectorType.EMAIL))
+        fields[vol.Required("password")] = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
+        return self.async_show_form(step_id="cloud", data_schema=vol.Schema(fields), errors=errors)
+
+    async def async_step_cloud_device(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Bind this read-only entry to one explicitly selected robot."""
+        if self._cloud is None or not self._cloud_devices:
+            return self.async_abort(reason="cloud_device_not_found")
+        if user_input is not None:
+            device_id = user_input["device_id"]
+            product_key, name = self._cloud_devices[device_id]
+            await self.async_set_unique_id(f"cloud:{self._cloud_region}:{device_id}")
+            self._abort_if_unique_id_configured()
+            return self.async_create_entry(
+                title=f"{name} · Cloud",
+                data={
+                    CONF_CONNECTION_TYPE: CONNECTION_CLOUD,
+                    "region": self._cloud_region,
+                    "device_id": device_id,
+                    CONF_PRODUCT_KEY: product_key,
+                    "refresh_token": self._cloud.refresh_token,
+                },
+            )
+        return self.async_show_form(
+            step_id="cloud_device",
+            data_schema=vol.Schema({
+                vol.Required("device_id"): vol.In({
+                    device_id: name for device_id, (_, name) in self._cloud_devices.items()
+                }),
+            }),
+        )
+
+    async def async_step_reauth(self, entry_data: dict[str, Any]) -> ConfigFlowResult:
+        """Refresh a revoked cloud session through the normal sign-in form."""
+        return await self.async_step_cloud()
 
     # ------------------------------------------------------------------
     # Step 1: enter IP
     # ------------------------------------------------------------------
 
-    async def async_step_user(
+    async def async_step_local(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """User enters IP address (model is auto-detected)."""
@@ -84,7 +177,7 @@ class NarwalConfigFlow(ConfigFlow, domain=DOMAIN):
             errors["base"] = "cannot_connect"
 
         return self.async_show_form(
-            step_id="user",
+            step_id="local",
             data_schema=STEP_USER_DATA_SCHEMA,
             errors=errors,
         )

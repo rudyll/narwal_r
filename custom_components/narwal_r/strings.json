@@ -2,11 +2,11 @@
   "config": {
     "step": {
       "user": {
-        "title": "连接云鲸扫地机器人",
-        "description": "输入机器人 IP 地址。集成将自动检测设备型号。",
-        "data": {
-          "host": "IP 地址",
-          "port": "端口"
+        "title": "Connection",
+        "description": "Choose how this entry connects to your Narwal robot.",
+        "menu_options": {
+          "local": "Local robot",
+          "cloud": "Cloud account · read only"
         }
       },
       "manual": {
@@ -15,14 +15,41 @@
         "data": {
           "model": "型号"
         }
+      },
+      "local": {
+        "title": "连接云鲸扫地机器人",
+        "description": "输入机器人 IP 地址。集成将自动检测设备型号。",
+        "data": {
+          "host": "IP 地址",
+          "port": "端口"
+        }
+      },
+      "cloud": {
+        "title": "Connect Narwal Cloud",
+        "description": "Sign in to read the official app’s scheduled cleaning tasks. Only the session token is stored.",
+        "data": {
+          "region": "Account region",
+          "email": "Email",
+          "password": "Password"
+        }
+      },
+      "cloud_device": {
+        "title": "Select a robot",
+        "data": {
+          "device_id": "Cloud robot"
+        }
       }
     },
     "error": {
       "cannot_connect": "无法连接，请检查 IP 地址并确认机器人已开机。",
-      "unknown": "发生未知错误。"
+      "unknown": "发生未知错误。",
+      "invalid_cloud_auth": "The account could not be authenticated.",
+      "cannot_connect_cloud": "Could not contact Narwal Cloud.",
+      "cloud_device_not_found": "No matching robot was found in this account."
     },
     "abort": {
-      "already_configured": "This vacuum is already configured."
+      "already_configured": "This vacuum is already configured.",
+      "cloud_device_not_found": "No matching robot was found in this account."
     }
   },
   "entity": {
@@ -132,6 +159,16 @@
           "description": "Number of passes for the selected cleaning mode."
         }
       }
+    },
+    "read_cloud_schedules": {
+      "name": "Read Narwal Cloud cleaning schedules",
+      "description": "Read the selected robot’s scheduled cleaning tasks from Narwal Cloud.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Narwal Cloud connection",
+          "description": "Select a loaded cloud entry."
+        }
+      }
     }
   },
   "selector": {
@@ -163,6 +200,15 @@
     },
     "preset_start_rejected": {
       "message": "The robot refused the cleaning task (code {code}). Check that it is idle at the dock and the map is selected."
+    },
+    "cloud_connection_required": {
+      "message": "Select a loaded Narwal Cloud connection."
+    },
+    "cloud_login_again": {
+      "message": "This cloud connection needs to be signed in again."
+    },
+    "cloud_schedules_unavailable": {
+      "message": "Narwal Cloud did not return a readable list of cleaning schedules."
     }
   }
 }

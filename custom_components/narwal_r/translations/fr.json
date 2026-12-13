@@ -2,20 +2,47 @@
   "config": {
     "step": {
       "user": {
+        "title": "Connexion",
+        "description": "Choisissez comment cette entrée se connecte à votre robot Narwal.",
+        "menu_options": {
+          "local": "Robot local",
+          "cloud": "Compte cloud · lecture seule"
+        }
+      },
+      "local": {
         "title": "Connexion à l’aspirateur Narwal",
         "description": "Entrez l’adresse IP de votre robot aspirateur Narwal.",
         "data": {
           "host": "Adresse IP",
           "port": "Port"
         }
+      },
+      "cloud": {
+        "title": "Connecter le cloud Narwal",
+        "description": "Connectez-vous pour lire les nettoyages programmés de l’application. Seul le jeton de session est conservé.",
+        "data": {
+          "region": "Région du compte",
+          "email": "Adresse e-mail",
+          "password": "Mot de passe"
+        }
+      },
+      "cloud_device": {
+        "title": "Choisir un robot",
+        "data": {
+          "device_id": "Robot cloud"
+        }
       }
     },
     "error": {
       "cannot_connect": "Impossible de se connecter à l’aspirateur. Vérifiez l’adresse IP et assurez-vous que l’aspirateur est allumé.",
-      "unknown": "Une erreur inattendue s’est produite."
+      "unknown": "Une erreur inattendue s’est produite.",
+      "invalid_cloud_auth": "Impossible de se connecter à ce compte.",
+      "cannot_connect_cloud": "Impossible de joindre le cloud Narwal.",
+      "cloud_device_not_found": "Ce compte ne contient aucun robot correspondant."
     },
     "abort": {
-      "already_configured": "Cet aspirateur est déjà configuré."
+      "already_configured": "Cet aspirateur est déjà configuré.",
+      "cloud_device_not_found": "Ce compte ne contient aucun robot correspondant."
     }
   },
   "entity": {
@@ -75,6 +102,16 @@
           "description": "Nombre de passages dans le mode choisi."
         }
       }
+    },
+    "read_cloud_schedules": {
+      "name": "Lire les nettoyages programmés du cloud Narwal",
+      "description": "Lit les nettoyages programmés du robot sélectionné dans le cloud Narwal.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Connexion au cloud Narwal",
+          "description": "Sélectionnez une connexion cloud chargée."
+        }
+      }
     }
   },
   "selector": {
@@ -106,6 +143,15 @@
     },
     "preset_start_rejected": {
       "message": "Le robot a refusé la tâche (code {code}). Vérifiez qu’il est au repos sur la station et qu’une carte est sélectionnée."
+    },
+    "cloud_connection_required": {
+      "message": "Sélectionnez une connexion cloud Narwal chargée."
+    },
+    "cloud_login_again": {
+      "message": "Reconnectez-vous à ce compte cloud."
+    },
+    "cloud_schedules_unavailable": {
+      "message": "Le cloud Narwal n’a pas renvoyé de liste de nettoyages programmés lisible."
     }
   }
 }

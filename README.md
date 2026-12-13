@@ -105,6 +105,12 @@ sequence:
 
 将示例里的实体和区域换成你自己的。预设保存在 HA，通过局域网发送。仅扫地时水量不影响任务；先扫后拖的次数同时应用于扫地和拖地。第一次使用时，从基站开始，先确认机器人只清扫选中的房间，再启用定时自动化。
 
+### 读取定时清扫（云端，可选）
+
+在 **设置 → 设备与服务 → 添加集成** 中选择本集成和 **云鲸账号 · 只读**，选择账号地区，使用云鲸账号的邮箱和密码登录，然后选择机器人。这个连接单独保存，可随时从 HA 移除，原有本地设备可以继续使用。HA 保存用于续期的会话令牌，密码只用于登录。
+
+管理员可在 **开发者工具 → 动作** 中运行 **读取云鲸云端定时清扫**，选择云端连接。结果包含官方 App 的定时清扫任务名称（如有）、开关状态、定时表达式和地图 ID。这个动作只读取列表，首页的一键快捷任务、视频巡航和实时视频属于不同功能。
+
 ### 调试工具
 
 `tools/` 目录下提供三个脚本，用于诊断和调试，**不需要安装集成**，直接在电脑上运行即可。
@@ -266,6 +272,12 @@ All models that support local WebSocket (port 9002) are supported. The following
 On Home Assistant 2026.3 or newer, map the robot's rooms to HA areas in the vacuum entity settings. After upgrading, save any existing mappings again so the selected rooms are tied to the correct floor.
 
 Create a script in **Settings → Automations & scenes → Scripts** and add **Run a local cleaning preset**. Select your Narwal vacuum, mapped areas, cleaning mode, water level and one to three passes. Add the saved script to your dashboard or call it from an automation. See the YAML example above. The settings apply to this job over the local network. Start the first test from the dock and confirm that the robot cleans only the selected rooms before scheduling it.
+
+### Read scheduled cleans (optional cloud connection)
+
+Add the integration from **Settings → Devices & services**, choose **Cloud account · read only**, select the account region, sign in with your Narwal email and password, and select a robot. HA stores the token used to renew the session. You can remove the cloud entry while keeping your local robot.
+
+An administrator can run **Read Narwal Cloud cleaning schedules** in **Developer tools → Actions** and select that cloud entry. The result lists scheduled cleaning tasks, including their names when available, enabled status, timing expressions and map IDs. This action only reads the cleaning schedule. App shortcuts and video are separate features.
 
 ### Debug tools
 

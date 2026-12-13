@@ -2,11 +2,11 @@
   "config": {
     "step": {
       "user": {
-        "title": "连接云鲸扫地机器人",
-        "description": "输入机器人的 IP 地址，集成将自动检测设备型号。",
-        "data": {
-          "host": "IP 地址",
-          "port": "端口"
+        "title": "连接方式",
+        "description": "选择这个集成条目如何连接云鲸机器人。",
+        "menu_options": {
+          "local": "本地机器人",
+          "cloud": "云鲸账号 · 只读"
         }
       },
       "manual": {
@@ -15,14 +15,41 @@
         "data": {
           "model": "型号"
         }
+      },
+      "local": {
+        "title": "连接云鲸扫地机器人",
+        "description": "输入机器人的 IP 地址，集成将自动检测设备型号。",
+        "data": {
+          "host": "IP 地址",
+          "port": "端口"
+        }
+      },
+      "cloud": {
+        "title": "连接云鲸云端",
+        "description": "登录后可读取官方 App 的定时清洁任务。集成只保存用于续期的会话令牌。",
+        "data": {
+          "region": "账号地区",
+          "email": "邮箱",
+          "password": "密码"
+        }
+      },
+      "cloud_device": {
+        "title": "选择机器人",
+        "data": {
+          "device_id": "云端机器人"
+        }
       }
     },
     "error": {
       "cannot_connect": "无法连接到机器人，请检查 IP 地址并确认机器人已开机。",
-      "unknown": "发生未知错误。"
+      "unknown": "发生未知错误。",
+      "invalid_cloud_auth": "账号认证失败。",
+      "cannot_connect_cloud": "无法连接云鲸云端。",
+      "cloud_device_not_found": "该账号下没有找到对应机器人。"
     },
     "abort": {
-      "already_configured": "该机器人已配置过。"
+      "already_configured": "该机器人已配置过。",
+      "cloud_device_not_found": "该账号下没有找到对应机器人。"
     }
   },
   "entity": {
@@ -141,6 +168,16 @@
           "description": "按所选扫拖模式执行的次数。"
         }
       }
+    },
+    "read_cloud_schedules": {
+      "name": "读取云鲸云端定时清扫",
+      "description": "从云鲸云端读取选中机器人的定时清扫任务。",
+      "fields": {
+        "config_entry_id": {
+          "name": "云鲸云端连接",
+          "description": "请选择已加载的云端连接。"
+        }
+      }
     }
   },
   "selector": {
@@ -172,6 +209,15 @@
     },
     "preset_start_rejected": {
       "message": "机器人拒绝了清洁任务（代码 {code}）。请确认机器人空闲、在基站上，并已选择地图。"
+    },
+    "cloud_connection_required": {
+      "message": "请选择已加载的云鲸云端连接。"
+    },
+    "cloud_login_again": {
+      "message": "请重新登录此云端连接。"
+    },
+    "cloud_schedules_unavailable": {
+      "message": "云鲸云端未返回可读取的定时清扫列表。"
     }
   }
 }
