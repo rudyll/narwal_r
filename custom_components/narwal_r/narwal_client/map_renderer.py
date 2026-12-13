@@ -21,6 +21,8 @@ import zlib
 
 _LOGGER = logging.getLogger(__name__)
 
+MAP_RENDER_SCALE = 2
+
 # Room color palette (RGB) — up to 22 rooms
 ROOM_COLORS: list[tuple[int, int, int]] = [
     (100, 149, 237),  # 1 - cornflower blue
@@ -232,21 +234,30 @@ def _darken(color: tuple[int, int, int], amount: int = 80) -> tuple[int, int, in
     )
 
 
+def _image_point(
+    x: float, y: float, height: int, scale: int
+) -> tuple[int, int]:
+    """Convert upward-facing map grid coordinates to image coordinates."""
+    return int(x * scale), height * scale - 1 - int(y * scale)
+
+
 def _draw_dock(
     draw: "ImageDraw.ImageDraw",
     dock_x: int,
     dock_y: int,
-    size: int = 6,
+    size: int,
+    scale: int,
 ) -> None:
     """Draw a dock/charging station icon at the given grid coordinates.
 
     Renders as a small white filled circle (matching the Narwal app style).
     """
-    radius = size // 2
+    radius = size * scale // 2
     draw.ellipse(
         [dock_x - radius, dock_y - radius, dock_x + radius, dock_y + radius],
         fill=(255, 255, 255),
         outline=(180, 180, 180),
+        width=scale,
     )
 
 
@@ -256,6 +267,7 @@ def _draw_robot(
     ry: int,
     heading: float | None,
     radius: int,
+    scale: int,
 ) -> None:
     """Draw robot position with optional heading arrow.
 
@@ -265,15 +277,18 @@ def _draw_robot(
         ry: Robot Y in image coordinates (already Y-flipped).
         heading: Heading in degrees (0=right, 90=up in world coords).
             None to draw circle only without heading arrow.
-        radius: Circle radius in pixels.
+        radius: Circle radius in grid cells.
+        scale: Image pixels per grid cell.
     """
     import math
 
+    radius *= scale
     # Blue filled circle with white outline
     draw.ellipse(
         [rx - radius, ry - radius, rx + radius, ry + radius],
         fill=(0, 120, 255),
         outline=(255, 255, 255),
+        width=scale,
     )
 
     # Heading arrow — white line from center in heading direction
@@ -287,8 +302,19 @@ def _draw_robot(
         draw.line(
             [(rx, ry), (rx + dx, ry + dy)],
             fill=(255, 255, 255),
-            width=2,
+            width=2 * scale,
         )
+
+
+def _load_map_font(size: int) -> ImageFont.ImageFont:
+    from PIL import ImageFont
+
+    font_path = Path(__file__).with_name("fonts") / "NotoSansSC-Regular.otf"
+    try:
+        return ImageFont.truetype(str(font_path), size)
+    except OSError:
+        _LOGGER.warning("Could not load the bundled map font: %s", font_path)
+        return ImageFont.load_default()
 
 
 def _draw_room_labels(
@@ -298,29 +324,27 @@ def _draw_room_labels(
     room_sum_x: dict[int, int],
     room_sum_y: dict[int, int],
     room_count: dict[int, int],
+    scale: int,
 ) -> None:
     """Draw room names with the bundled Chinese font at their centroids."""
-    from PIL import ImageFont
-
-    font_path = Path(__file__).with_name("fonts") / "NotoSansSC-Regular.otf"
-    try:
-        font = ImageFont.truetype(str(font_path), 10)
-    except OSError:
-        _LOGGER.warning("Could not load the bundled map font: %s", font_path)
-        font = ImageFont.load_default()
+    font = _load_map_font(10 * scale)
 
     for room_id, name in room_names.items():
         if not name or room_id not in room_count:
             continue
-        cx = room_sum_x[room_id] // room_count[room_id]
-        cy = height - 1 - room_sum_y[room_id] // room_count[room_id]
+        cx, cy = _image_point(
+            room_sum_x[room_id] / room_count[room_id],
+            room_sum_y[room_id] / room_count[room_id],
+            height,
+            scale,
+        )
         left, top, right, bottom = font.getbbox(name)
         draw.text(
             (cx - (left + right) // 2, cy - (top + bottom) // 2),
             name,
             fill=(255, 255, 255),
             font=font,
-            stroke_width=1,
+            stroke_width=scale,
             stroke_fill=(0, 0, 0),
         )
 
@@ -422,27 +446,32 @@ def render_map_png(
     # Flip vertically BEFORE drawing overlays — pixel data is stored with
     # Y increasing upward (math coordinates) but images render Y downward.
     # Overlays (labels, dock, robot) use flipped coordinates so text is right-side up.
-    img = img.transpose(Image.FLIP_TOP_BOTTOM)
+    scale = MAP_RENDER_SCALE
+    img = img.transpose(Image.FLIP_TOP_BOTTOM).resize(
+        (width * scale, height * scale), Image.BILINEAR
+    )
 
     draw = ImageDraw.Draw(img)
 
     # Draw room labels at flipped centroids
     if room_names:
-        _draw_room_labels(draw, height, room_names, room_sum_x, room_sum_y, room_count)
+        _draw_room_labels(
+            draw, height, room_names, room_sum_x, room_sum_y, room_count, scale
+        )
 
     # Draw dock position (before robot so robot draws on top)
     # Flip dock Y to match the flipped image
     if dock_x is not None and dock_y is not None:
         dock_size = max(4, min(width, height) // 60)
-        _draw_dock(draw, int(dock_x), height - 1 - int(dock_y), dock_size)
+        dock_point = _image_point(dock_x, dock_y, height, scale)
+        _draw_dock(draw, *dock_point, dock_size, scale)
 
     # Draw robot position (flip Y) — skip if out of bounds
     if robot_x is not None and robot_y is not None:
-        rx = int(robot_x)
-        ry = height - 1 - int(robot_y)
-        if 0 <= rx < width and 0 <= ry < height:
+        if 0 <= robot_x < width and 0 <= robot_y < height:
+            robot_point = _image_point(robot_x, robot_y, height, scale)
             radius = max(3, min(width, height) // 80)
-            _draw_robot(draw, rx, ry, robot_heading, radius)
+            _draw_robot(draw, *robot_point, robot_heading, radius, scale)
 
     buf = io.BytesIO()
     img.save(buf, format="PNG")
@@ -471,7 +500,7 @@ def render_base_map(
         origin_y: Map origin Y offset for obstacle coordinate transform.
     """
     try:
-        from PIL import Image, ImageDraw, ImageFont
+        from PIL import Image, ImageDraw
     except ImportError:
         _LOGGER.error("Pillow is required for map rendering")
         return None
@@ -524,47 +553,47 @@ def render_base_map(
                 room_sum_y[room_id] = room_sum_y.get(room_id, 0) + y
                 room_count[room_id] = room_count.get(room_id, 0) + 1
 
-    img = img.transpose(Image.FLIP_TOP_BOTTOM)
+    scale = MAP_RENDER_SCALE
+    img = img.transpose(Image.FLIP_TOP_BOTTOM).resize(
+        (width * scale, height * scale), Image.BILINEAR
+    )
     draw = ImageDraw.Draw(img)
 
     if room_names:
-        _draw_room_labels(draw, height, room_names, room_sum_x, room_sum_y, room_count)
+        _draw_room_labels(
+            draw, height, room_names, room_sum_x, room_sum_y, room_count, scale
+        )
 
     # Draw obstacle/furniture annotations (static data from get_map field 2.32)
     if obstacles:
-        try:
-            obs_font = ImageFont.truetype("arial.ttf", 8)
-        except (IOError, OSError):
-            obs_font = ImageFont.load_default()
+        obs_font = _load_map_font(8 * scale)
         for obs in obstacles:
             gx, gy = obs.to_grid_coords(origin_x, origin_y)
             # Skip out-of-bounds obstacles
             if gx < 0 or gx >= width or gy < 0 or gy >= height:
                 continue
-            img_x = int(gx)
-            img_y = height - 1 - int(gy)
-            half_w = max(1, int(obs.width / 2))
-            half_h = max(1, int(obs.height / 2))
+            img_x, img_y = _image_point(gx, gy, height, scale)
+            half_w = max(1, int(obs.width / 2)) * scale
+            half_h = max(1, int(obs.height / 2)) * scale
             color = OBSTACLE_COLORS.get(obs.type_id, OBSTACLE_COLOR_DEFAULT)
             draw.rectangle(
                 [img_x - half_w, img_y - half_h, img_x + half_w, img_y + half_h],
-                outline=color, width=1,
+                outline=color, width=scale,
             )
             # Draw label centered above the rectangle
             label = obs.display_name
             bbox = obs_font.getbbox(label)
-            tw = bbox[2] - bbox[0]
-            th = bbox[3] - bbox[1]
-            lx = img_x - tw // 2
-            ly = img_y - half_h - th - 2
-            # Dark outline for readability
-            for ox, oy in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
-                draw.text((lx + ox, ly + oy), label, fill=(0, 0, 0), font=obs_font)
-            draw.text((lx, ly), label, fill=color, font=obs_font)
+            lx = img_x - (bbox[0] + bbox[2]) // 2
+            ly = img_y - half_h - bbox[3] - 2 * scale
+            draw.text(
+                (lx, ly), label, fill=color, font=obs_font,
+                stroke_width=scale, stroke_fill=(0, 0, 0),
+            )
 
     if dock_x is not None and dock_y is not None:
         dock_size = max(4, min(width, height) // 60)
-        _draw_dock(draw, int(dock_x), height - 1 - int(dock_y), dock_size)
+        dock_point = _image_point(dock_x, dock_y, height, scale)
+        _draw_dock(draw, *dock_point, dock_size, scale)
 
     return img
 
@@ -594,7 +623,8 @@ def render_overlay(
 
     img = base_img.copy()
     draw = ImageDraw.Draw(img)
-    width = img.width
+    scale = img.height // height
+    width = img.width // scale
 
     # Draw trail (blue path showing where robot has cleaned)
     if trail and len(trail) >= 2:
@@ -604,17 +634,16 @@ def render_overlay(
                 color = (30, 120, 255)  # bright blue for recent
             else:
                 color = (15, 60, 130)  # dim blue for older
-            x1, y1 = int(trail[i][0]), height - 1 - int(trail[i][1])
-            x2, y2 = int(trail[i + 1][0]), height - 1 - int(trail[i + 1][1])
-            draw.line([(x1, y1), (x2, y2)], fill=color, width=2)
+            start = _image_point(*trail[i], height, scale)
+            end = _image_point(*trail[i + 1], height, scale)
+            draw.line([start, end], fill=color, width=2 * scale)
 
     # Draw robot
     if robot_x is not None and robot_y is not None:
-        rx = int(robot_x)
-        ry = height - 1 - int(robot_y)
-        if 0 <= rx < width and 0 <= ry < height:
+        if 0 <= robot_x < width and 0 <= robot_y < height:
+            robot_point = _image_point(robot_x, robot_y, height, scale)
             radius = max(3, min(width, height) // 80)
-            _draw_robot(draw, rx, ry, robot_heading, radius)
+            _draw_robot(draw, *robot_point, robot_heading, radius, scale)
 
     buf = io.BytesIO()
     img.save(buf, format="PNG")
