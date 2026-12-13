@@ -5,7 +5,7 @@ from __future__ import annotations
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import DOMAIN, MANUFACTURER, MODEL
+from .const import CONF_MODEL, DOMAIN, MANUFACTURER
 from .coordinator import NarwalCoordinator
 
 
@@ -21,13 +21,13 @@ class NarwalEntity(CoordinatorEntity[NarwalCoordinator]):
     @property
     def device_info(self) -> DeviceInfo:
         """Return device info, including live firmware version."""
-        device_id = self.coordinator.config_entry.data["device_id"]
+        entry = self.coordinator.config_entry
         return DeviceInfo(
-            identifiers={(DOMAIN, device_id)},
+            identifiers={(DOMAIN, entry.data["device_id"])},
             manufacturer=MANUFACTURER,
-            model=MODEL,
+            model=entry.data.get(CONF_MODEL),
             sw_version=self.coordinator.client.state.firmware_version or None,
-            name=self.coordinator.config_entry.title,
+            name=entry.title,
         )
 
     @property

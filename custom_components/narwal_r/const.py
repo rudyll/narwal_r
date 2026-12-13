@@ -8,7 +8,6 @@ DOMAIN = "narwal_r"
 DEFAULT_PORT = 9002
 
 MANUFACTURER = "云鲸"
-MODEL = "逍遥002 Max"
 
 # Model selector for config flow (manual fallback only).
 # Keys are user-facing labels; values are product keys.
