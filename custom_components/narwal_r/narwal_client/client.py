@@ -945,6 +945,7 @@ class NarwalClient:
             "3": 1,  # Standard scrubbing strength.
             "4": ROOM_CLEAN_WATER_LEVELS[water_level],
             **dict.fromkeys(pass_fields, passes),
+            "8": 1,  # Standard coverage route.
         }
         items = [
             {"1": {"1": 1, "2": room_id}, "2": params, "3": order}

@@ -43,6 +43,7 @@ class RoomPresetTests(unittest.IsolatedAsyncioTestCase):
                                 "3": 1,
                                 "4": 3,
                                 **dict.fromkeys(pass_fields, 2),
+                                "8": 1,
                             },
                             "3": order,
                         }
