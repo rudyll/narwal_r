@@ -123,7 +123,7 @@ python3 tools/discover_product_key.py 192.168.1.xxx --wake
 ```bash
 python3 tools/probe_robot.py 192.168.1.xxx
 # 指定已知的 product_key（可选，不指定则自动探测）
-python3 tools/probe_robot.py 192.168.1.xxx --product-key BYWBPqSxeC
+python3 tools/probe_robot.py 192.168.1.xxx BYWBPqSxeC
 ```
 
 输出示例：
@@ -279,7 +279,7 @@ Verifies the robot can be reached and shows its current state.
 ```bash
 python3 tools/probe_robot.py 192.168.1.xxx
 # Optionally specify a known product key
-python3 tools/probe_robot.py 192.168.1.xxx --product-key BYWBPqSxeC
+python3 tools/probe_robot.py 192.168.1.xxx BYWBPqSxeC
 ```
 
 Sample output:

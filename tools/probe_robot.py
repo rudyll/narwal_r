@@ -10,37 +10,26 @@ probe_robot.py — 验证机器人 WebSocket 连接，获取基础状态。
 不提供 PRODUCT_KEY 时使用自动检测模式（较慢，尝试所有已知 key）。
 
 依赖（在 tools/ 目录下运行）：
-    pip3 install bbpb websockets Pillow
+    pip3 install bbpb websockets
 """
 
 import asyncio
-import struct
 import sys
 import os
 
-# 将 custom_components/narwal_cn 加入 Python 路径
+# 将 custom_components/narwal_r 加入 Python 路径
 _root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(_root, "custom_components", "narwal_cn"))
+sys.path.insert(0, os.path.join(_root, "custom_components", "narwal_r"))
 
 try:
     from narwal_client import NarwalClient, NarwalConnectionError, WorkingStatus
-    from narwal_client.models import NarwalState
 except ImportError as e:
     print(f"导入失败：{e}")
-    print("请确认已安装依赖：pip3 install bbpb websockets Pillow")
+    print("请确认已安装依赖：pip3 install bbpb websockets")
     sys.exit(1)
 
 DEFAULT_HOST = ""
 DEFAULT_PORT = 9002
-
-
-def fmt_battery(raw: int) -> str:
-    """将 float32 整数位转换为百分比字符串。"""
-    try:
-        val = struct.unpack("f", struct.pack("I", raw))[0]
-        return f"{val:.1f}%"
-    except Exception:
-        return f"raw={raw}"
 
 
 def fmt_status(ws: WorkingStatus | int) -> str:
@@ -74,21 +63,15 @@ async def probe(host: str, product_key: str | None, port: int) -> None:
         print(f"  product_key:     {client.topic_prefix.lstrip('/')}")
         print(f"  firmware:        {info.firmware_version or '(未知)'}")
 
-        print("\n等待状态广播（最多 15 秒）...")
-        state: NarwalState = client.state
-
-        # 等待收到 robot_base_status 广播
-        for _ in range(30):
-            await asyncio.sleep(0.5)
-            if client.state.battery_level is not None:
-                state = client.state
-                break
+        print("\n获取基础状态...")
+        await client.get_status()
+        state = client.state
 
         print("\n=== 机器人状态 ===")
-        if state.battery_level is not None:
-            print(f"  电量：          {fmt_battery(state.battery_level)}")
+        if "2" in state.raw_base_status:
+            print(f"  电量：          {state.battery_level}%")
         else:
-            print("  电量：          (未收到广播)")
+            print("  电量：          (未收到电量字段)")
         print(f"  工作状态：      {fmt_status(state.working_status)}")
         print(f"  停靠中：        {'是' if state.is_docked else '否'}")
         if state.cleaning_area is not None:
@@ -99,10 +82,6 @@ async def probe(host: str, product_key: str | None, port: int) -> None:
         print("\n=== 结论 ===")
         pk = client.topic_prefix.lstrip("/")
         print(f"✅ 机器人响应正常，使用 product_key = {pk!r}")
-        print()
-        print("下一步：将以下内容更新到集成配置：")
-        print(f'  custom_components/narwal_cn/const.py → NARWAL_MODELS["云鲸逍遥002 Max"] = "{pk}"')
-        print(f'  custom_components/narwal_cn/narwal_client/const.py → 在 KNOWN_PRODUCT_KEYS 首位添加 "{pk}"')
 
     except NarwalConnectionError as e:
         print(f"\n❌ 连接失败：{e}")

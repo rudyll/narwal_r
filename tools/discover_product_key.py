@@ -164,8 +164,8 @@ async def discover(host: str, port: int) -> None:
                     print(f"  device_id   = {did!r}")
                 print()
                 print("下一步：将 product_key 填入")
-                print("  custom_components/narwal_cn/const.py → NARWAL_MODELS")
-                print("  custom_components/narwal_cn/narwal_client/const.py → KNOWN_PRODUCT_KEYS")
+                print("  custom_components/narwal_r/const.py → NARWAL_MODELS")
+                print("  custom_components/narwal_r/narwal_client/const.py → KNOWN_PRODUCT_KEYS")
             else:
                 print("❌ 未发现任何设备。可能原因：")
                 print("  1. 机器人未开机或未在 Wi-Fi 中")
