@@ -2,11 +2,23 @@
 
 from __future__ import annotations
 
+import logging
 import struct
 from dataclasses import dataclass, field
 from typing import Any, ClassVar, TypedDict
 
 from .const import CommandResult, FanLevel, MopHumidity, WorkingStatus
+
+_LOGGER = logging.getLogger(__name__)
+
+
+def _status_codes(decoded: dict[str, Any]) -> tuple[int | None, ...]:
+    """Extract only numeric activity and dock flags for diagnostics."""
+    task = decoded.get("3")
+    values = [task.get(field) if isinstance(task, dict) else None
+              for field in ("1", "2", "4", "7", "10")]
+    values.extend(decoded.get(field) for field in ("11", "47"))
+    return tuple(value if type(value) is int else None for value in values)
 
 
 class RoomCleaning(TypedDict):
@@ -670,6 +682,8 @@ class NarwalState:
 
         Note: field 32 mirrors field 3 exactly (redundant).
         """
+        previous = self.raw_base_status
+        previous_status = self.working_status
         self.raw_base_status = decoded
         # Field 11 = dock indicator (2=docked, 1=undocked)
         if "11" in decoded:
@@ -687,7 +701,12 @@ class NarwalState:
         field3 = decoded.get("3")
         if isinstance(field3, dict) and "1" in field3:
             try:
-                self.working_status = WorkingStatus(int(field3["1"]))
+                raw_status = int(field3["1"])
+                if raw_status == 2 and field3.get("4") == 3 and decoded.get("11") != 2:
+                    # Some firmware pairs the task-running code with a cleaning phase.
+                    self.working_status = WorkingStatus.CLEANING
+                else:
+                    self.working_status = WorkingStatus(raw_status)
             except (ValueError, TypeError):
                 self.working_status = WorkingStatus.UNKNOWN
             # Sub-field 2 = 1 means paused (overlay on cleaning state)
@@ -725,6 +744,13 @@ class NarwalState:
                     self.cleaning_mode = 3  # sweep_and_mop
             except (ValueError, TypeError):
                 pass
+        if _LOGGER.isEnabledFor(logging.DEBUG):
+            codes = _status_codes(decoded)
+            if codes != _status_codes(previous) or self.working_status != previous_status:
+                _LOGGER.debug(
+                    "Activity fields (3.1, 3.2, 3.4, 3.7, 3.10, 11, 47)=%s decoded=%s",
+                    codes, self.working_status.name,
+                )
         if "2" in decoded:
             # Field 2 = real-time battery SOC as float32
             # (e.g. 1118175232 → 83.0%; bbp may return int or float)

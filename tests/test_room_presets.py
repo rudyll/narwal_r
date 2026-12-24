@@ -9,7 +9,7 @@ import blackboxprotobuf
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "custom_components" / "narwal_r"))
 from narwal_client import NarwalClient
-from narwal_client.models import MapData
+from narwal_client.models import MapData, NarwalState
 
 
 class RoomPresetTests(unittest.IsolatedAsyncioTestCase):
@@ -78,3 +78,33 @@ class RoomPresetTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(MapData.from_response({"2": {"1": 12}}).map_id, 12)
         self.assertEqual(MapData.from_response({"2": {"1": "12"}}).map_id, 0)
         self.assertEqual(MapData.from_response({"2": {}}).map_id, 0)
+
+
+class ActivityTests(unittest.TestCase):
+    def test_task_running_with_cleaning_phase_changes_activity(self):
+        state = NarwalState()
+        state.update_from_base_status({"3": {"1": 2, "4": 1}, "11": 2})
+        self.assertTrue(state.is_docked)
+        state.update_from_base_status({"3": {"1": 2, "4": 3}, "11": 1})
+        self.assertTrue(state.is_cleaning)
+        self.assertFalse(state.is_docked)
+        state.update_from_base_status({"3": {"1": 2, "2": 1, "4": 3}, "11": 1})
+        self.assertFalse(state.is_cleaning)
+        self.assertTrue(state.is_paused)
+        state.update_from_base_status({"3": {"1": 2, "4": 3, "7": 1, "10": 2}, "11": 1})
+        self.assertTrue(state.is_returning)
+        state.update_from_base_status({"3": {"1": 2}, "11": 1})
+        self.assertFalse(state.is_cleaning)
+        state.update_from_base_status({"3": {"1": 2, "4": 3}, "11": 2})
+        self.assertTrue(state.is_docked)
+        self.assertFalse(state.is_cleaning)
+
+    def test_activity_log_excludes_raw_payload_and_repeats(self):
+        state = NarwalState()
+        with self.assertLogs("narwal_client.models", level="DEBUG") as records:
+            data = {"3": {"1": 2, "4": 3}, "11": 1, "13": "private-session"}
+            state.update_from_base_status(data)
+            state.update_from_base_status(data)
+        self.assertEqual(len(records.output), 1)
+        self.assertIn("decoded=CLEANING", records.output[0])
+        self.assertNotIn("private-session", records.output[0])

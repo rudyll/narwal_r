@@ -1120,12 +1120,6 @@ class NarwalClient:
         resp = await self.send_command(TOPIC_CMD_GET_BASE_STATUS)
         status_data = resp.data.get("2", {})
         if status_data:
-            _LOGGER.debug(
-                "get_status response (full=%s): field3=%r, field2=%r",
-                full_update,
-                status_data.get("3") if isinstance(status_data, dict) else None,
-                status_data.get("2") if isinstance(status_data, dict) else None,
-            )
             if full_update:
                 self.state.update_from_base_status(status_data)
             else:
